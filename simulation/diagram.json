@@ -43,6 +43,20 @@
       "top": 194.4,
       "left": 88.2,
       "attrs": { "volume": "0.1" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "text1",
+      "top": -67.2,
+      "left": -201.6,
+      "attrs": { "text": "SpO2" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "text2",
+      "top": -67.2,
+      "left": -105.6,
+      "attrs": { "text": "HR" }
     }
   ],
   "connections": [
