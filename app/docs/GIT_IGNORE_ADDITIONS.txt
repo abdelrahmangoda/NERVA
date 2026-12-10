@@ -1,0 +1,14 @@
+# Add to existing root .gitignore before sharing
+/build/
+/.dart_tool/
+/.idea/
+/android/.gradle/
+/android/local.properties
+/android/key.properties
+**/*.jks
+**/*.keystore
+/lib/firebase_options.dart
+/android/app/google-services.json
+**/service-account*.json
+.env
+.env.*
