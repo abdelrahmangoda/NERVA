@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'severity.dart';
 
 /// Vertical space between stacked cards.
 const Widget kGap = SizedBox(height: 12);
@@ -25,16 +26,34 @@ class VitaCard extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     return Material(
       color: tinted ? palette.cardAlt : palette.card,
-      elevation: Theme.of(context).brightness == Brightness.dark ? 0 : 2,
+      elevation: Theme.of(context).brightness == Brightness.dark ? 0 : 1,
       shadowColor: palette.shadow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(kCardRadius),
         side: BorderSide(color: palette.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
+}
+
+/// An informational note.
+class NoticeCard extends StatelessWidget {
+  const NoticeCard(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => VitaCard(
+    child: Row(
+      children: [
+        Icon(Severity.info.icon, color: context.palette.info),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
 }
 
 /// A tappable dashboard reading. A null [value] is shown as unavailable.

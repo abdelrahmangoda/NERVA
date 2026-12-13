@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'legend.dart';
 
 class BarPart {
   const BarPart(this.label, this.color, this.value);
@@ -118,7 +119,7 @@ class _StackedBarChartState extends State<StackedBarChart> {
             key: const Key('bar-tooltip'),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: palette.cardAlt,
+              color: palette.floating,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: palette.border),
             ),
@@ -136,9 +137,9 @@ class _StackedBarChartState extends State<StackedBarChart> {
                   ),
                 for (final part in selected.parts)
                   if (part.value > 0)
-                    Text(
-                      '${part.label}: ${widget.format(part.value)}',
-                      style: TextStyle(color: part.color),
+                    LegendLine(
+                      color: part.color,
+                      text: '${part.label}: ${widget.format(part.value)}',
                     ),
               ],
             ),

@@ -7,7 +7,7 @@ import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../navigation.dart';
 import '../widgets/analytics.dart';
-import '../widgets/cards.dart';
+import '../widgets/event_tile.dart';
 import '../widgets/limits_dialog.dart';
 import '../widgets/trend_chart.dart';
 import 'event_detail_screen.dart';
@@ -235,12 +235,11 @@ class VitalDetailScreen extends StatelessWidget {
         for (final event in events.take(10))
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: NavTile(
-              icon: Icons.warning_amber_rounded,
-              color: riskColor(context, event.risk),
+            child: EventTile(
+              event: event,
               title:
                   '${_heart ? event.heartRate : event.spo2} $_unit at the time',
-              subtitle: '${event.risk.wire} • ${dateTimeLabel(event.time)}',
+              subtitle: dateTimeLabel(event.time),
               onTap: () {
                 app.emergency.review(event);
                 openScreen(context, EventDetailScreen(eventId: event.id));

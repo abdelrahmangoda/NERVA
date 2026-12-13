@@ -6,6 +6,7 @@ import '../../history/bucket.dart';
 import '../../history/history_period.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
+import 'legend.dart';
 import 'line_chart.dart';
 
 const double _labelWidth = 40;
@@ -206,7 +207,7 @@ class _Tooltip extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 230),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: palette.cardAlt,
+        color: palette.floating,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: palette.border),
       ),
@@ -220,14 +221,7 @@ class _Tooltip extends StatelessWidget {
           ),
           for (final series in chart.series)
             if (describe(series) case final String line)
-              Text(
-                line,
-                style: TextStyle(
-                  color: series.color,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              LegendLine(color: series.color, text: line),
         ],
       ),
     );

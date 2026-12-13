@@ -4,6 +4,26 @@ import '../../app_scope.dart';
 import '../../models/safety_event.dart';
 import '../../theme/app_theme.dart';
 
+/// Solid emergency red with a darker pressed colour and no glow or tint.
+ButtonStyle emergencyButtonStyle(VitaPalette palette) =>
+    FilledButton.styleFrom(
+      foregroundColor: palette.onEmergency,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+      ),
+    ).copyWith(
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.focused)
+            ? palette.emergencyPressed
+            : palette.emergencyFill,
+      ),
+      overlayColor: WidgetStatePropertyAll(
+        palette.emergencyPressed.withValues(alpha: 0.35),
+      ),
+    );
+
 class SosButton extends StatelessWidget {
   const SosButton({super.key});
 
@@ -28,10 +48,7 @@ class SosButton extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: dialogContext.palette.emergencyFill,
-              foregroundColor: Colors.white,
-            ),
+            style: emergencyButtonStyle(dialogContext.palette),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Trigger SOS'),
           ),
@@ -58,11 +75,16 @@ class SosButton extends StatelessWidget {
     onPressed: () => _confirm(context),
     icon: const Icon(Icons.sos),
     label: const Text('Emergency SOS'),
-    style: FilledButton.styleFrom(
-      backgroundColor: context.palette.emergencyFill,
-      foregroundColor: Colors.white,
-      minimumSize: const Size(64, 56),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+    style: emergencyButtonStyle(context.palette).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size(64, 60)),
+      iconSize: const WidgetStatePropertyAll(28),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 17,
+          letterSpacing: 0.3,
+        ),
+      ),
     ),
   );
 }

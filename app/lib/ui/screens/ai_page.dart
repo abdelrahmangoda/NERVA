@@ -5,6 +5,7 @@ import '../../models/telemetry.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../widgets/cards.dart';
+import '../widgets/severity.dart';
 
 /// Shows whatever a model reported. Runs automatically; there is nothing to
 /// start and nothing is predicted by the app itself.
@@ -94,7 +95,7 @@ class AiPage extends StatelessWidget {
                     value: fusion,
                   ),
                   InfoRow(
-                    icon: Icons.shield_outlined,
+                    icon: Severity.of(risk).icon,
                     color: riskColor(context, risk),
                     label: 'Risk classification',
                     value: risk == RiskLevel.unknown ? 'Unavailable' : risk.wire,

@@ -23,6 +23,8 @@ On web, stored data belongs to the page address **including the port**. Always u
 - The dashboard is a health overview only. Readings show **—** until a device sends them.
 - Connection status, errors and controls are only in **Settings → Device Connection**. The address is saved and monitoring resumes on the next start unless you disconnected.
 - Tap a dashboard card for heart rate, SpO₂, gyroscope, activity or battery analytics, with **Live, Day, Week, Month and Year** views. Tap or drag on a chart to read a point. Weeks start on Saturday (`kWeekStartDay`).
+- Warnings, emergencies and SOS appear as a floating alert that stays until **View** or **Dismiss**. There is no timeout. Emergencies are shown first, and others wait in a queue.
+- Colours are tokens in `lib/theme/app_theme.dart`. Severity levels (colour, icon and word) are in `lib/ui/widgets/severity.dart`.
 - Heart-rate and SpO₂ limits are set by the user and start empty. The app defines no medical thresholds.
 - **Settings → Testing → Simulation mode** generates labelled test data. It is off at every start, is kept in memory only and is never sent.
 - To test without hardware, see [ESP32 integration](docs/ESP32_INTEGRATION.md). Longer ranges fill up only as readings are really recorded.

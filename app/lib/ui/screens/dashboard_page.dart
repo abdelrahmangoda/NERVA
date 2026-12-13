@@ -10,6 +10,7 @@ import '../format.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
 import '../widgets/gyro_panel.dart';
+import '../widgets/severity.dart';
 import '../widgets/sos_button.dart';
 import '../widgets/sparkline.dart';
 import 'activity_detail_screen.dart';
@@ -273,17 +274,18 @@ class SafetyStatusCard extends StatelessWidget {
     final String title;
     final String detail;
     final IconData icon;
-    var color = riskColor(context, risk);
+    var severity = Severity.of(risk);
 
     if (emergency.sosActive) {
       title = 'SOS active';
       detail = 'Manual SOS recorded. Check History for its delivery status.';
       icon = Icons.sos;
-      color = context.palette.danger;
+      severity = Severity.critical;
     } else if (!monitor.live) {
       title = 'Safety status';
       detail = '—';
       icon = Icons.shield_outlined;
+      severity = Severity.unknown;
     } else if (risk == RiskLevel.unknown) {
       title = 'Monitoring';
       detail = 'No risk level reported.';
@@ -297,16 +299,13 @@ class SafetyStatusCard extends StatelessWidget {
       detail = monitor.simulating
           ? 'Simulated classification'
           : 'Reported by the device. Not a diagnosis.';
-      icon = risk == RiskLevel.low
-          ? Icons.verified_user_outlined
-          : Icons.warning_amber_rounded;
+      icon = severity.icon;
     }
 
     return VitaCard(
-      tinted: true,
       child: Row(
         children: [
-          Icon(icon, color: color, size: 34),
+          SeverityIcon(severity, icon: icon, size: 46),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -315,7 +314,9 @@ class SafetyStatusCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    color: color,
+                    color: severity == Severity.unknown
+                        ? context.palette.text
+                        : severity.color(context.palette),
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
                   ),

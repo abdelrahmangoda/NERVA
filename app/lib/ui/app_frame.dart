@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
-import '../models/safety_event.dart';
 import '../theme/app_theme.dart';
-import 'format.dart';
 import 'navigation.dart';
 import 'screens/event_detail_screen.dart';
+import 'widgets/alert_card.dart';
 
-/// Keeps the simulation label and abnormal-event banner above every screen,
-/// including pushed detail screens.
+const double _maxAlertWidth = 620;
+
+/// Keeps the simulation label and the floating alert above every screen,
+/// including pushed detail screens. The page moves down to make room, so an
+/// alert that stays open never hides the back button or other controls.
 class AppFrame extends StatelessWidget {
   const AppFrame({
     super.key,
@@ -25,48 +28,80 @@ class AppFrame extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([app.monitor, app.emergency]),
       builder: (context, child) {
+        final palette = context.palette;
         final simulating = app.monitor.simulating;
-        final event = app.emergency.pending(simulating: simulating);
+        final queue = app.emergency.queue(simulating: simulating);
+        final event = queue.isEmpty ? null : queue.first;
         final hasTop = simulating || event != null;
         // Both children are always present so the navigator keeps its state.
-        return Column(
-          children: [
-            hasTop
-                ? Material(
-                    color: context.palette.card,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (simulating) const _SimulationStrip(),
-                          if (event != null)
-                            _EventBanner(
-                              event: event,
-                              onView: () {
-                                app.emergency.review(event);
-                                navigatorKey.currentState?.push(
-                                  vitaRoute(
-                                    EventDetailScreen(eventId: event.id),
+        return ColoredBox(
+          color: palette.background,
+          child: Column(
+            children: [
+              AnnotatedRegion<SystemUiOverlayStyle>(
+                value: Theme.of(context).brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
+                child: SafeArea(
+                  top: hasTop,
+                  bottom: false,
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (simulating) const _SimulationPill(),
+                        if (event != null)
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: _maxAlertWidth,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  10,
+                                ),
+                                child: _Entrance(
+                                  // A new alert slides in again.
+                                  key: ValueKey(event.id),
+                                  child: AlertCard(
+                                    event: event,
+                                    waiting: queue.length - 1,
+                                    onView: () {
+                                      app.emergency.review(event);
+                                      navigatorKey.currentState?.push(
+                                        vitaRoute(
+                                          EventDetailScreen(eventId: event.id),
+                                        ),
+                                      );
+                                    },
+                                    onDismiss: () =>
+                                        app.emergency.review(event),
                                   ),
-                                );
-                              },
-                              onDismiss: () => app.emergency.review(event),
+                                ),
+                              ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
-                  )
-                : const SizedBox.shrink(),
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: hasTop,
-                child: child!,
+                  ),
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: hasTop,
+                  child: child!,
+                ),
+              ),
+            ],
+          ),
         );
       },
       child: child,
@@ -74,81 +109,65 @@ class AppFrame extends StatelessWidget {
   }
 }
 
-class _SimulationStrip extends StatelessWidget {
-  const _SimulationStrip();
+/// Slides and fades its child in once.
+class _Entrance extends StatelessWidget {
+  const _Entrance({super.key, required this.child});
+
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final color = context.palette.warning;
-    return Container(
-      color: color.withValues(alpha: 0.14),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Text(
-        'SIMULATED DATA • not from a device',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 280),
+    curve: Curves.easeOutCubic,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(
+        offset: Offset(0, -16 * (1 - t)),
+        child: child,
       ),
-    );
-  }
+    ),
+    child: child,
+  );
 }
 
-class _EventBanner extends StatelessWidget {
-  const _EventBanner({
-    required this.event,
-    required this.onView,
-    required this.onDismiss,
-  });
-
-  final SafetyEvent event;
-  final VoidCallback onView;
-  final VoidCallback onDismiss;
+class _SimulationPill extends StatelessWidget {
+  const _SimulationPill();
 
   @override
   Widget build(BuildContext context) {
-    final color = riskColor(context, event.risk);
-    // No tooltips here: this sits above the navigator, which owns the overlay.
-    return Container(
-      key: const Key('event-banner'),
-      color: color.withValues(alpha: 0.12),
-      padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-      child: Row(
-        children: [
-          Icon(Icons.notifications_active_outlined, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
+    final palette = context.palette;
+    final color = palette.warning;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+        child: Material(
+          color: palette.card,
+          shape: StadiumBorder(
+            side: BorderSide(color: color.withValues(alpha: 0.5)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${event.risk.wire} • ${event.title}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  clockLabel(event.time),
-                  style: TextStyle(
-                    color: context.palette.muted,
-                    fontSize: 12,
+                Icon(Icons.science_outlined, color: color, size: 15),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'SIMULATED DATA • not from a device',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          TextButton(onPressed: onView, child: const Text('View')),
-          Semantics(
-            label: 'Dismiss notification',
-            child: IconButton(
-              onPressed: onDismiss,
-              icon: const Icon(Icons.close, size: 20),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

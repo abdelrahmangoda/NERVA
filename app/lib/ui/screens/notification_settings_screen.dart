@@ -72,7 +72,6 @@ class _NotificationSettingsScreenState
       final message = _message(latest);
       return [
         VitaCard(
-          tinted: true,
           child: InfoRow(
             icon: Icons.info_outline,
             color: palette.warning,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vitasense/app.dart';
 import 'package:vitasense/app_scope.dart';
 import 'package:vitasense/history/history_store.dart';
+import 'package:vitasense/models/ai_prediction.dart';
 import 'package:vitasense/models/safety_event.dart';
 import 'package:vitasense/models/telemetry.dart';
 import 'package:vitasense/storage/app_storage.dart';
@@ -241,6 +242,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Event details'), findsOneWidget);
     expect(find.byKey(const Key('event-banner')), findsNothing);
+  });
+
+  testWidgets('an alert stays until the user acts on it', (tester) async {
+    final services = await pumpApp(tester);
+    await services.emergency.triggerSos(aquatic: false);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(hours: 1));
+    await openTab(tester, 'Settings');
+    expect(find.byKey(const Key('event-banner')), findsOneWidget);
+    expect(
+      find.text('Recorded on this phone • No message sent'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('alert-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+    expect(services.emergency.events(simulating: false).single.reviewed, isTrue);
+  });
+
+  testWidgets('a dismissed alert returns only for a new event', (tester) async {
+    final services = await pumpApp(
+      tester,
+      readings: [sample(risk: RiskLevel.warning)],
+    );
+    await connect(tester, services);
+    await tester.tap(find.byKey(const Key('alert-dismiss')));
+    await tester.pumpAndSettle();
+    await services.monitor.pollNow();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+
+    await services.emergency.triggerSos(aquatic: false);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsOneWidget);
+  });
+
+  testWidgets('queued alerts show one at a time, emergencies first', (
+    tester,
+  ) async {
+    final services = await pumpApp(tester);
+    services.emergency.observe(
+      sample(risk: RiskLevel.warning),
+      AiPrediction(
+        risk: RiskLevel.warning,
+        timestamp: DateTime.now(),
+        simulated: false,
+      ),
+    );
+    await services.emergency.triggerSos(aquatic: false);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsOneWidget);
+    expect(find.text('+1 more alert'), findsOneWidget);
+    expect(find.text('EMERGENCY'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('alert-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text('WARNING'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('alert-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+  });
+
+  testWidgets('the alert fits narrow and wide screens', (tester) async {
+    for (final size in const [Size(320, 568), Size(1600, 900)]) {
+      final services = await pumpApp(tester, size: size);
+      await services.emergency.triggerSos(aquatic: false);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final width = tester.getSize(find.byKey(const Key('event-banner'))).width;
+      expect(width, lessThanOrEqualTo(596));
+      expect(width, lessThan(size.width));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('SOS needs confirmation and claims no delivery', (tester) async {

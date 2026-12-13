@@ -50,15 +50,20 @@ class EmergencyController extends ChangeNotifier {
     return null;
   }
 
-  /// The unreviewed event to show in the banner, emergencies first.
-  SafetyEvent? pending({required bool simulating}) {
+  /// Unreviewed events in the order they are notified: emergencies first, then
+  /// warnings, newest first within each.
+  List<SafetyEvent> queue({required bool simulating}) {
     final visible = events(simulating: simulating);
-    for (final level in [RiskLevel.emergency, RiskLevel.warning]) {
-      for (final event in visible) {
-        if (!event.reviewed && event.risk == level) return event;
-      }
-    }
-    return null;
+    return [
+      for (final level in [RiskLevel.emergency, RiskLevel.warning])
+        ...visible.where((event) => !event.reviewed && event.risk == level),
+    ];
+  }
+
+  /// The event to notify now.
+  SafetyEvent? pending({required bool simulating}) {
+    final items = queue(simulating: simulating);
+    return items.isEmpty ? null : items.first;
   }
 
   /// Records an event when the reported risk changes to an abnormal level. A

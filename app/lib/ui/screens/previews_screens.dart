@@ -5,6 +5,7 @@ import '../format.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
 import '../widgets/detail_scaffold.dart';
+import '../widgets/event_tile.dart';
 import 'event_detail_screen.dart';
 
 /// Local view of what a lifeguard role could see. There are no accounts or
@@ -21,23 +22,18 @@ class LifeguardPreviewScreen extends StatelessWidget {
           .where((event) => event.response != EventResponse.resolved)
           .toList();
       return [
-        const VitaCard(
-          tinted: true,
-          child: Text(
-            'Preview only. It shows events on this phone; lifeguard accounts '
-            'and remote monitoring are not connected.',
-          ),
+        const NoticeCard(
+          'Preview only. It shows events on this phone; lifeguard accounts '
+          'and remote monitoring are not connected.',
         ),
         const SectionTitle('Open events'),
         if (open.isEmpty) const VitaCard(child: Text('No open events.')),
         for (final event in open) ...[
-          NavTile(
-            icon: Icons.warning_amber_rounded,
-            color: riskColor(context, event.risk),
+          EventTile(
+            event: event,
             title: event.title,
             subtitle:
-                '${event.risk.wire} • ${dateTimeLabel(event.time)} • '
-                '${event.response.label}',
+                '${dateTimeLabel(event.time)} • ${event.response.label}',
             onTap: () {
               app.emergency.review(event);
               openScreen(context, EventDetailScreen(eventId: event.id));
@@ -58,10 +54,7 @@ class AdminPreviewScreen extends StatelessWidget {
   Widget build(BuildContext context) => DetailScaffold(
     title: 'Admin view',
     builder: (context, app) => [
-      const VitaCard(
-        tinted: true,
-        child: Text('Preview only. There are no admin accounts or backend.'),
-      ),
+      const NoticeCard('Preview only. There are no admin accounts or backend.'),
       kGap,
       VitaCard(
         child: Column(

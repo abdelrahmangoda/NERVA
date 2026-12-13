@@ -317,7 +317,6 @@ class StatGrid extends StatelessWidget {
       children: [
         for (final (label, value) in stats)
           VitaCard(
-            tinted: true,
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

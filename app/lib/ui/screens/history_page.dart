@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
+import '../widgets/event_tile.dart';
 import 'event_detail_screen.dart';
 
 enum _TypeFilter {
@@ -142,14 +143,13 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
               ),
             for (final event in filtered) ...[
-              NavTile(
-                icon: event.manual ? Icons.sos : Icons.warning_amber_rounded,
-                color: riskColor(context, event.risk),
+              EventTile(
+                event: event,
                 title: event.simulated
                     ? '${event.title} (simulated)'
                     : event.title,
                 subtitle:
-                    '${event.risk.wire} • ${dateTimeLabel(event.time)}\n'
+                    '${dateTimeLabel(event.time)}\n'
                     '${event.response.label} • ${event.delivery.label}',
                 onTap: () {
                   app.emergency.review(event);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../history/history_period.dart';
 import '../models/telemetry.dart';
 import '../theme/app_theme.dart';
+import 'widgets/severity.dart';
 
 const List<String> _weekdays = [
   'Mon',
@@ -139,15 +140,8 @@ List<AxisTick> axisTicks(Period period) {
   }
 }
 
-Color riskColor(BuildContext context, RiskLevel risk) {
-  final palette = context.palette;
-  return switch (risk) {
-    RiskLevel.emergency => palette.danger,
-    RiskLevel.warning => palette.warning,
-    RiskLevel.low => palette.success,
-    RiskLevel.unknown => palette.muted,
-  };
-}
+Color riskColor(BuildContext context, RiskLevel risk) =>
+    Severity.of(risk).color(context.palette);
 
 /// A steady colour for each reported activity.
 Color activityColor(BuildContext context, String activity) {
@@ -158,7 +152,7 @@ Color activityColor(BuildContext context, String activity) {
   if (name.contains('run')) return palette.battery;
   if (name.contains('swim')) return palette.spo2;
   if (name.contains('inact') || name.contains('rest')) return palette.muted;
-  final others = [palette.accent, palette.heartRate, palette.axisZ];
+  final others = [palette.info, palette.heartRate, palette.axisZ];
   final code = name.codeUnits.fold<int>(0, (sum, unit) => sum + unit);
   return others[code % others.length];
 }

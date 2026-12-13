@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../widgets/cards.dart';
 import '../widgets/detail_scaffold.dart';
+import '../widgets/severity.dart';
 
 class EventDetailScreen extends StatelessWidget {
   const EventDetailScreen({super.key, required this.eventId});
@@ -21,7 +22,7 @@ class EventDetailScreen extends StatelessWidget {
           VitaCard(child: Text('This event is no longer available.')),
         ];
       }
-      final color = riskColor(context, event.risk);
+      final severity = Severity.of(event.risk);
       return [
         VitaCard(
           child: Column(
@@ -29,20 +30,26 @@ class EventDetailScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    event.manual ? Icons.sos : Icons.warning_amber_rounded,
-                    color: color,
-                    size: 30,
+                  SeverityIcon(
+                    severity,
+                    icon: event.manual ? Icons.sos : null,
+                    size: 46,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      '${event.risk.wire} • ${event.title}',
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SeverityBadge(severity),
+                        const SizedBox(height: 6),
+                        Text(
+                          event.title,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
