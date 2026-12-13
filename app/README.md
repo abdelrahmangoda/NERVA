@@ -1,32 +1,61 @@
-# VitaSense — Flutter prototype
+# VitaSense app
 
-Offline-first health and aquatic-safety UI with automatic scripted AI demo, day/night themes, gyroscope, charts, SOS and history, settings, and lifeguard/admin previews. No login or registration. Optional **Connect Device** reads ESP32 test telemetry via local Wi-Fi. Not a certified medical device; no real remote notifications or safety guarantees.
+Flutter app for the VitaSense wearable: health, activity and safety monitoring on land and in water. Android and Chrome. No login or registration.
 
-## Apply this source update to the existing project
-This ZIP is an overlay, not a complete Flutter scaffold. Back up the existing project. Merge its `lib/`, `android/`, `docs/`, `tools/`, `test/` and README files into the Flutter project root (replace the three Dart files and standard debug manifest; keep all other existing Android files). Keep Firebase setup private and unused for now. Install dependencies:
+It is not a certified medical device or a drowning detector, and it does not yet send emergency messages.
+
+## Run
 
 ```powershell
-flutter pub add shared_preferences http
 flutter pub get
 flutter run -d chrome --web-port=8080
-```
-
-If starting fresh instead, run `flutter create --platforms=android,web vitasense`, then merge the overlay. Delete the generated counter-app `test/widget_test.dart` (it no longer matches this app). Run `flutter test test/esp32_source_test.dart` to exercise the parser. `flutter analyze` and manual testing are also recommended.
-
-## Android debug APK
-The included debug manifest enables Internet and local HTTP for **debug builds only**. For sideload testing, open `android/app/build.gradle.kts` and set `targetSdk = 36` inside `defaultConfig` (Groovy equivalent: `targetSdkVersion 36`). Keep compile SDK unchanged. This uses Android's existing LAN permission behavior. The included optional PowerShell script performs the same edit if your execution policy permits it. Restore the current target and implement Android 17 LAN runtime permissions before any release. Do not distribute this cleartext debug build as a production app. Only use synthetic data on a trusted LAN.
-
-```powershell
-flutter doctor
+flutter analyze
+flutter test
 flutter build apk --debug
 ```
 
-APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+APK: `build/app/outputs/flutter-apk/app-debug.apk`. Requires Flutter 3.47 or later (see `pubspec.lock`).
 
-## GitHub handoff
-Push the **complete existing Flutter project** after applying the overlay, not just `lib/`. Keep Gradle wrapper using its original HTTPS distribution URL in `android/gradle/wrapper/gradle-wrapper.properties` (not `file:///C:/gradle/...`, which only works on your own PC). Commit the wrapper files, `pubspec.yaml`, `pubspec.lock`, source, Android/web scaffolds, docs and mock tool. Exclude build output, SDK paths, signing keys, Firebase credentials, Wi-Fi credentials and real medical data. Append `docs/GIT_IGNORE_ADDITIONS.txt` to your existing `.gitignore`, check `git status` and staged files, and remove any already tracked secrets before pushing. Use a private repository and invite the teammate. Never commit a Telegram bot token or service account JSON.
+## Using the app
 
-The teammate can clone the repo and run `flutter pub get`, `flutter run -d chrome --web-port=8080`, or `flutter build apk --debug` with the Android SDK. See [ESP32 integration](docs/ESP32_INTEGRATION.md) for firmware contract and test steps.
+- The app starts disconnected. Readings show **Unavailable** until a device sends them.
+- Connect in **Settings → Device Connection**. The address is saved and monitoring resumes on the next start unless you disconnected.
+- Tap a dashboard card for its details: heart rate, SpO₂, gyroscope, activity, battery.
+- **Settings → Testing → Simulation mode** generates labelled test data. It is off at every start and is never stored or sent.
+- To test without hardware, see [ESP32 integration](docs/ESP32_INTEGRATION.md).
 
-## Validation status
-Dart source and manifest were prepared from the previous VitaSense offline APK source. Flutter is unavailable in this authoring environment; Dart compilation, APK build and real ESP32 tests have not been performed. The Python mock endpoint has been smoke tested. Use the included Dart tests and acceptance checklist on your development machine.
+## Structure
+
+| Folder | Responsibility |
+| --- | --- |
+| `lib/models/` | Telemetry, prediction and event data |
+| `lib/telemetry/` | ESP32 HTTP adapter, simulation, reading history |
+| `lib/connection/` | Connection state, polling, reconnection |
+| `lib/ai/` | Prediction interface (`InferenceEngine`) |
+| `lib/emergency/` | Events, SOS, messaging interface (`EmergencyNotifier`) |
+| `lib/storage/`, `lib/settings/` | Local persistence and preferences |
+| `lib/theme/`, `lib/ui/` | Day/Night design system, screens and widgets |
+| `lib/app_scope.dart` | Wires the layers together |
+
+## Data kept on the phone
+
+Up to 1,800 recent device readings, the latest 100 events, the device address and preferences, all in `shared_preferences`. Readings are **not encrypted**. Remove them with **Settings → Clear stored readings** and **History → Clear history**.
+
+## Adding integrations
+
+- **Model:** implement `InferenceEngine` and pass it to `MonitorController`.
+- **Telegram / WhatsApp / backend:** implement `EmergencyNotifier` and pass it to `AppServices.create`. Return `true` only when the service confirms delivery. Keep bot tokens on a server, never in the app.
+- **BLE or cloud telemetry:** implement `TelemetrySource`.
+
+Firebase packages are listed in `pubspec.yaml` but never initialised.
+
+## Before a release
+
+- Choose a real application ID (now `com.example.vitasense`) and a release signing key (release currently uses the debug key).
+- `targetSdk` is pinned to 36. Targeting 37 requires requesting `ACCESS_LOCAL_NETWORK` at runtime first.
+- Test a release build on a real phone with the wearable. Local HTTP has not been verified in release mode.
+- Monitoring runs only while the app is running; there is no background service.
+
+## Do not commit
+
+Build output, SDK paths, signing keys, Firebase credentials, bot tokens, Wi-Fi passwords or real medical data. See `docs/GIT_IGNORE_ADDITIONS.txt`.

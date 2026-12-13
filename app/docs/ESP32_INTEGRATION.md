@@ -1,12 +1,30 @@
-# VitaSense — ESP32 integration handoff
+# VitaSense — ESP32 integration
 
-## Agreed scope
-The Flutter UI supports offline Demo and an optional local ESP32 test mode. No login/registration. Firebase, messaging, BLE, NFC, TinyML training, underwater communication and production authentication remain out of scope for this first bench test. The ESP32 should ultimately make safety decisions locally, including when the app is closed. The app displays firmware results; it does not train or run a model.
+## Current state of the firmware
+
+No sketch in this repository serves the contract below yet:
+
+| Sketch | What it does | Needed |
+| --- | --- | --- |
+| `ai/iot/vitasense_esp32.ino` | TinyML activity model; prints JSON on **Serial** | A Wi-Fi HTTP server for `GET /telemetry`; `gyroX/Y/Z` |
+| `simulation/sketch.ino` (Wokwi) | Prints JSON on **Serial** with other names (`hr`, `gx`, `ax`, `risk`) | The same, plus renamed fields |
+
+**Gyroscope units:** the Adafruit MPU6050 library returns **radians per second**. The contract uses **degrees per second**, so multiply by 57.2958 before sending. Without this the chart reads about 57 times too small.
 
 ## Connection
-For this iteration, use Wi-Fi with a local HTTP endpoint. ESP32 and test phone/PC must be on the same trusted LAN, or the phone can join the ESP32 test access point. The firmware exposes `GET /telemetry` and returns HTTP 200 with `Content-Type: application/json`. Enter its private IPv4 address or complete URL in Home → Connect Device. A valid sample is required before the app displays connected. Updates poll every 5 seconds with a 4-second timeout. Disconnect explicitly returns to Demo. A failed sample clears current readings instead of falling back to Demo. The UI only reads this endpoint; changing modes on real hardware is not implemented. Local HTTP is unencrypted: use synthetic data only; do not send identifiable health data or deploy this endpoint on the public internet.
 
-## JSON contract (all example values synthetic)
+Phone (or PC) and ESP32 must be on the same trusted LAN, or the phone joins the ESP32 access point. The firmware serves `GET /telemetry` and returns HTTP 200 with `Content-Type: application/json`.
+
+Enter a private IPv4 address or full URL in **Settings → Device Connection**.
+
+- The app polls every 1 second by default (selectable: 1, 2 or 5 s). The next poll is scheduled only after the previous one finishes. Timeout: 4 s.
+- A failed or invalid sample clears the current readings. Retries back off up to 10 s. Simulated data is never substituted.
+- The app only reads; it cannot change the device's mode.
+
+Local HTTP is unencrypted: use synthetic data while testing and never expose the endpoint to the internet.
+
+## JSON contract (example values are synthetic)
+
 ```json
 {
   "mode": "LAND",
@@ -23,27 +41,53 @@ For this iteration, use Wi-Fi with a local HTTP endpoint. ESP32 and test phone/P
 }
 ```
 
-- `mode` required: `LAND` or `AQUATIC` (alias `AQUA` accepted).
-- `heartRate`: BPM; `spo2`, `battery`: percent (0–100 for percentages).
-- `gyroX/Y/Z`: degrees/second (all three required to display the gyro card).
-- `depth`: metres; `submersion`: seconds. Only shown in aquatic mode.
-- Optional `accelX/Y/Z`: m/s², not displayed in UI.
-- `activity`: short string; `riskLevel`: `LOW`, `WARNING`, `EMERGENCY`, or omit/use `UNKNOWN` before ML is ready. Omit any sensor not wired or not producing valid data, or send null. Do not use invented default readings. The UI shows — for missing values and unknown risk for absent predictions. At least one telemetry field or usable prediction must be present.
-- A firmware result is an unverified test result, not a validated safety decision. The app records test warnings locally for the session only. No Telegram/WhatsApp message is sent. SOS is a local simulation, not a command to hardware.
-- The browser may require access to the local network and CORS response headers. Include `Access-Control-Allow-Origin: *` only in this isolated synthetic test, `Cache-Control: no-store`, and handle OPTIONS if required. Use HTTPS/authentication and restrict origins for production. Chrome may block insecure private-network requests from an HTTPS site; use local Flutter development URL and approve local-network access if prompted. A debug APK is the alternative.
+| Field | Meaning |
+| --- | --- |
+| `mode` | Required. `LAND` or `AQUATIC` (`AQUA` accepted) |
+| `heartRate` | BPM, 0–300 |
+| `spo2`, `battery` | Percent, 0–100 |
+| `gyroX`, `gyroY`, `gyroZ` | Degrees/second, ±4000. All three are needed to plot |
+| `depth` | Metres. Shown in aquatic mode |
+| `submersion` | Seconds. Shown in aquatic mode |
+| `accelX`, `accelY`, `accelZ` | Optional, m/s². Stored for ML, not displayed |
+| `activity` | Short text. All-capitals model classes are shown capitalised |
+| `riskLevel` | `LOW`, `WARNING`, `EMERGENCY`; omit or `UNKNOWN` if not ready |
+| `modelConfidence` | **New, optional.** 0–1. Shown on the AI tab; invalid values are ignored |
+| `deviceId` | **New, optional.** Up to 40 characters |
+
+No existing field was renamed or removed.
+
+- Omit a sensor that is not wired or not valid, or send `null`. Do not send default readings.
+- `-1` in `heartRate`, `spo2`, `battery` or `depth` is also read as unavailable, because the TinyML sketch uses it as a placeholder.
+- Any other out-of-range or non-numeric reading rejects the whole sample.
+- At least one reading, activity or risk level must be present.
+- There is no fall-status or charging field. The AI tab reports a fall only when `activity` names one, and charging state shows as unavailable.
+
+## Behaviour on risk
+
+A change to `WARNING` or `EMERGENCY` records an event and shows a banner. A dropout shorter than 30 s does not repeat it. A firmware result is an unverified test result, not a validated safety decision. **No message is sent to anyone** until an `EmergencyNotifier` is integrated. The wearable must make its safety decisions itself: the app monitors only while it is running.
+
+## Browser notes
+
+Chrome may ask for local-network access; allow it. The server needs CORS headers (`Access-Control-Allow-Origin`) and should answer `OPTIONS`. A page served over HTTPS cannot call an HTTP device.
 
 ## Test without hardware
-Run `python tools/mock_esp32.py` in a separate terminal, then use `http://127.0.0.1:8090/telemetry` on desktop Chrome. For a phone on the same trusted Wi-Fi, run `python tools/mock_esp32.py --host 0.0.0.0`, get the PC's private IP from `ipconfig`, and use `http://PC_IP:8090/telemetry`. Allow the test server on private networks only. Stop it after testing. The mock sends a scripted warning periodically; all values are fake. A successful mock test verifies the software interface, not the circuit.
+
+```powershell
+python tools/mock_esp32.py                  # http://127.0.0.1:8090/telemetry
+python tools/mock_esp32.py --host 0.0.0.0   # for a phone: use the PC's private IP
+python tools/mock_esp32.py --placeholders   # mimics the TinyML sketch's -1 values
+```
+
+A successful mock test verifies the software interface, not the circuit.
 
 ## Acceptance checklist
-1. Open app in Demo with no circuit; all existing tabs work.
-2. Connect to mock or firmware with valid JSON; status indicates receiving data and sensor cards update.
-3. Remove a field or send null; missing readings show —. Remove `riskLevel`; AI status becomes unknown.
-4. Change a sensor value and observe updated card/chart. Test `mode: AQUATIC` and depth/submersion.
-5. Send a synthetic `WARNING` and `EMERGENCY`; review banner, AI details and event history. No remote message should be sent.
-6. Stop endpoint; after poll and timeout the UI should show lost/unavailable connection, clear current readings, retry and not mix in demo readings.
-7. Disconnect; return explicitly to Demo. Charts and ESP32 session events reset.
-8. Build debug APK and repeat on a real Android phone.
 
-## Files and responsibilities
-`lib/esp32_source.dart` is the replaceable network adapter and JSON parser. `lib/ai_demo.dart` defines the monitoring data contract and demo source. `lib/main.dart` controls the UI, connection and polling. Firmware developer provides the actual endpoint and maps sensor readings/predictions to the contract above. App developer handles UI and future backend. Agree on the payload before changing it. For real device authentication, TLS, streaming, offline alarms, data quality and safe aquatic testing, additional integration and validation are required.
+1. First start: disconnected, readings unavailable, no banner, simulation off.
+2. Connect to the mock: values and the three-line gyro chart update; open each card.
+3. Send `null` for a field or remove it: it shows as unavailable. Remove `riskLevel`: risk is unavailable.
+4. `mode: AQUATIC`: depth and submersion appear on the Aquatic tab.
+5. `WARNING` / `EMERGENCY`: banner, event details and history. Delivery reads "No message sent".
+6. Stop the mock: readings clear, status shows reconnecting, then it recovers when restarted.
+7. Restart the app: address, history and theme are kept.
+8. Repeat on a real Android phone.
