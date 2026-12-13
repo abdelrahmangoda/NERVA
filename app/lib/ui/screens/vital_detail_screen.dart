@@ -1,155 +1,253 @@
 import 'package:flutter/material.dart';
 
-import '../../models/telemetry.dart';
-import '../../telemetry/telemetry_history.dart';
+import '../../app_scope.dart';
+import '../../history/bucket.dart';
+import '../../history/history_period.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
+import '../navigation.dart';
+import '../widgets/analytics.dart';
 import '../widgets/cards.dart';
-import '../widgets/detail_scaffold.dart';
-import '../widgets/line_chart.dart';
+import '../widgets/limits_dialog.dart';
+import '../widgets/trend_chart.dart';
+import 'event_detail_screen.dart';
 
-/// Current value, history and summary for heart rate or SpO₂.
+enum VitalKind { heartRate, spo2 }
+
+/// Analytics for heart rate or SpO₂.
 class VitalDetailScreen extends StatelessWidget {
-  const VitalDetailScreen._({
-    super.key,
-    required this.title,
-    required this.unit,
-    required this.read,
-    required this.color,
-    required this.minSpan,
-    this.ceiling,
-  });
+  const VitalDetailScreen.heartRate({super.key}) : kind = VitalKind.heartRate;
 
-  const VitalDetailScreen.heartRate({Key? key})
-    : this._(
-        key: key,
-        title: 'Heart rate',
-        unit: 'BPM',
-        read: _heartRate,
-        color: _heartRateColor,
-        minSpan: 20,
-      );
+  const VitalDetailScreen.spo2({super.key}) : kind = VitalKind.spo2;
 
-  const VitalDetailScreen.spo2({Key? key})
-    : this._(
-        key: key,
-        title: 'Blood oxygen (SpO₂)',
-        unit: '%',
-        read: _spo2,
-        color: _spo2Color,
-        minSpan: 8,
-        ceiling: 100,
-      );
+  final VitalKind kind;
 
-  final String title;
-  final String unit;
-  final int? Function(Telemetry sample) read;
-  final Color Function(VitaPalette palette) color;
-  final double minSpan;
-  final double? ceiling;
+  bool get _heart => kind == VitalKind.heartRate;
+  Metric get _metric => _heart ? Metric.heartRate : Metric.spo2;
+  String get _unit => _heart ? 'BPM' : '%';
+  Color _color(VitaPalette palette) =>
+      _heart ? palette.heartRate : palette.spo2;
 
-  static int? _heartRate(Telemetry sample) => sample.heartRate;
-  static int? _spo2(Telemetry sample) => sample.spo2;
-  static Color _heartRateColor(VitaPalette palette) => palette.heartRate;
-  static Color _spo2Color(VitaPalette palette) => palette.spo2;
+  Future<void> _editLimits(BuildContext context, AppServices app) async {
+    final settings = app.settings;
+    final values = await showDialog<List<int?>>(
+      context: context,
+      builder: (_) => LimitsDialog(
+        fields: _heart
+            ? [
+                LimitField('Lower limit (BPM)', settings.heartRateLow, 20, 250),
+                LimitField(
+                  'Upper limit (BPM)',
+                  settings.heartRateHigh,
+                  20,
+                  250,
+                ),
+              ]
+            : [LimitField('Lower limit (%)', settings.spo2Low, 50, 100)],
+      ),
+    );
+    if (values == null) return;
+    if (_heart) {
+      settings.setHeartRateLimits(low: values[0], high: values[1]);
+    } else {
+      settings.setSpo2Limit(values[0]);
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: title,
-    builder: (context, app) {
-      final palette = context.palette;
-      final line = color(palette);
-      final current = app.monitor.current;
-      final value = current == null ? null : read(current);
-      final samples = app.monitor.history.samples;
-      final readings = [
-        for (final sample in samples)
-          if (read(sample) != null) sample,
-      ];
-      final stats = SeriesStats.of(readings.map(read));
+  Widget build(BuildContext context) => AnalyticsScreen(
+    title: _heart ? 'Heart rate' : 'Blood oxygen (SpO₂)',
+    header: (context, app) {
+      final sample = app.monitor.current;
+      final value = sample == null ? null : _metric.of(sample);
       return [
-        NotLiveNotice(app: app),
-        MetricCard(
+        CurrentReading(
           label: 'Current',
           value: value?.toString(),
-          unit: unit,
-          icon: Icons.monitor_heart_outlined,
-          color: line,
+          unit: _unit,
+          color: _color(context.palette),
+          measuredAt: app.monitor.history.latest(_metric)?.time,
         ),
-        kGap,
-        if (stats == null)
-          const VitaCard(child: Text('No readings recorded yet.'))
-        else ...[
-          ResponsiveGrid(
-            wideColumns: 3,
-            children: [
-              _Stat('Minimum', '${stats.min} $unit'),
-              _Stat('Average', '${stats.average.toStringAsFixed(1)} $unit'),
-              _Stat('Maximum', '${stats.max} $unit'),
+      ];
+    },
+    body: (context, app, data) {
+      final color = _color(context.palette);
+      final stat = data.total[_metric];
+      return [
+        SectionCard(
+          title: _heart ? 'Heart-rate trend' : 'Oxygen saturation trend',
+          children: [
+            if (stat == null)
+              EmptyChart(data.emptyMessage)
+            else
+              TrendChart(
+                slots: data.slots,
+                start: data.period.start,
+                end: data.period.end,
+                ticks: axisTicks(data.period),
+                unit: _unit,
+                minSpan: _heart ? 20 : 8,
+                floor: 0,
+                ceiling: _heart ? null : 100,
+                maxGap: data.live ? const Duration(seconds: 15) : null,
+                semanticLabel: 'Trend chart in $_unit',
+                series: [
+                  TrendSeries(
+                    data.live ? 'Reading' : 'Average',
+                    color,
+                    value: (bucket) => bucket[_metric]?.average,
+                    low: data.live ? null : (bucket) => bucket[_metric]?.min,
+                    high: data.live ? null : (bucket) => bucket[_metric]?.max,
+                  ),
+                ],
+              ),
+            if (stat != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                data.live
+                    ? 'Tap the chart to read a point.'
+                    : 'Line: average. Shading: lowest to highest. Tap to read '
+                          'a point.',
+                style: TextStyle(color: context.palette.muted, fontSize: 12),
+              ),
             ],
+          ],
+        ),
+        StatGrid([
+          ('Minimum', stat == null ? '—' : '${stat.min.round()} $_unit'),
+          (
+            'Average',
+            stat == null ? '—' : '${stat.average.toStringAsFixed(1)} $_unit',
           ),
-          kGap,
-          VitaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SectionTitle('History'),
-                LiveLineChart(
-                  height: 200,
-                  minSpan: minSpan,
-                  floor: 0,
-                  ceiling: ceiling,
-                  semanticLabel: '$title history chart in $unit',
-                  times: [for (final sample in samples) sample.timestamp],
-                  series: [
-                    ChartSeries(title, line, [
-                      for (final sample in samples) read(sample)?.toDouble(),
-                    ]),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${stats.count} readings • '
-                  '${dateTimeLabel(readings.first.timestamp)} to '
-                  '${dateTimeLabel(readings.last.timestamp)}',
-                  style: TextStyle(color: palette.muted, fontSize: 12),
-                ),
+          ('Maximum', stat == null ? '—' : '${stat.max.round()} $_unit'),
+        ]),
+        _limitsCard(context, app, data),
+        _eventsCard(context, app, data),
+        SectionCard(
+          title: 'Historical readings',
+          children: [
+            ReadingList(
+              empty: data.emptyMessage,
+              rows: [
+                for (final slot in data.slots.reversed)
+                  if (slot.data?[_metric] case final Stat reading)
+                    (
+                      slotLabel(slot),
+                      data.live
+                          ? '${reading.average.round()} $_unit'
+                          : 'Average ${reading.average.round()} $_unit • '
+                                '${reading.min.round()} to ${reading.max.round()}',
+                    ),
               ],
             ),
-          ),
-        ],
-        kGap,
+          ],
+        ),
         Text(
-          'Wearable readings are not medical measurements.',
-          style: TextStyle(color: palette.muted),
+          _heart
+              ? 'BPM is heartbeats per minute. Wearable readings are not '
+                    'medical measurements.'
+              : 'SpO₂ is the estimated share of haemoglobin carrying oxygen. '
+                    'Wrist and finger sensors are affected by movement and fit, '
+                    'and are not medical measurements.',
+          style: TextStyle(color: context.palette.muted),
         ),
       ];
     },
   );
-}
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
+  Widget _limitsCard(BuildContext context, AppServices app, AnalyticsData data) {
+    final settings = app.settings;
+    final low = _heart ? settings.heartRateLow : settings.spo2Low;
+    final high = _heart ? settings.heartRateHigh : null;
+    final isSet = low != null || high != null;
+    final found = isSet
+        ? excursions(data.slots, _metric, low: low, high: high)
+        : const <Excursion>[];
+    final limits = [
+      if (low != null) 'below $low $_unit',
+      if (high != null) 'above $high $_unit',
+    ].join(' or ');
 
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => VitaCard(
-    tinted: true,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SectionCard(
+      title: _heart ? 'Readings past your limits' : 'Low-oxygen readings',
       children: [
-        Text(label, style: TextStyle(color: context.palette.muted)),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        Text(
+          isSet
+              ? 'Listing readings $limits, as set by you.'
+              : 'No limit set. The app does not decide what is abnormal.',
+          style: TextStyle(color: context.palette.muted),
+        ),
+        if (isSet && found.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('None in this period.'),
+          ),
+        if (found.isNotEmpty)
+          ReadingList(
+            empty: '',
+            rows: [
+              for (final item in found.reversed)
+                (
+                  item.start == item.end
+                      ? dateTimeLabel(item.start)
+                      : '${dateTimeLabel(item.start)} to '
+                            '${dateTimeLabel(item.end)}',
+                  [
+                    if (item.lowest != null)
+                      'Lowest ${item.lowest!.round()} $_unit',
+                    if (item.highest != null)
+                      'Highest ${item.highest!.round()} $_unit',
+                  ].join(' • '),
+                ),
+            ],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('set-limits'),
+            onPressed: () => _editLimits(context, app),
+            child: Text(isSet ? 'Change limits' : 'Set limits'),
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
+
+  /// Warnings the device raised, with this reading at that moment. The device
+  /// reports one overall risk level, not which reading caused it.
+  Widget _eventsCard(BuildContext context, AppServices app, AnalyticsData data) {
+    final events = [
+      for (final event in app.emergency.events(
+        simulating: app.monitor.simulating,
+      ))
+        if (data.period.contains(event.time) &&
+            (_heart ? event.heartRate : event.spo2) != null)
+          event,
+    ];
+    return SectionCard(
+      title: 'Device warnings',
+      children: [
+        if (events.isEmpty)
+          Text(
+            'No device warnings with a reading in this period.',
+            style: TextStyle(color: context.palette.muted),
+          ),
+        for (final event in events.take(10))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: NavTile(
+              icon: Icons.warning_amber_rounded,
+              color: riskColor(context, event.risk),
+              title:
+                  '${_heart ? event.heartRate : event.spo2} $_unit at the time',
+              subtitle: '${event.risk.wire} • ${dateTimeLabel(event.time)}',
+              onTap: () {
+                app.emergency.review(event);
+                openScreen(context, EventDetailScreen(eventId: event.id));
+              },
+            ),
+          ),
+      ],
+    );
+  }
 }

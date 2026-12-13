@@ -1,16 +1,47 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
+import '../../history/history_repository.dart';
 import '../../theme/app_theme.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
-import '../widgets/connection_pill.dart';
 import 'device_connection_screen.dart';
 import 'notification_settings_screen.dart';
 import 'previews_screens.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
+  /// Shortening the period deletes older data, so it is confirmed first.
+  Future<void> _setRetention(
+    BuildContext context,
+    AppServices app,
+    int days,
+  ) async {
+    if (days < app.settings.retentionDays) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Keep less history?'),
+          content: Text(
+            'Recorded data older than $days days will be permanently deleted.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete older data'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    app.settings.setRetentionDays(days);
+  }
 
   Future<void> _clearReadings(BuildContext context, AppServices app) async {
     final confirmed = await showDialog<bool>(
@@ -53,7 +84,7 @@ class SettingsPage extends StatelessWidget {
               key: const Key('open-device-connection'),
               icon: Icons.watch_outlined,
               title: 'Device Connection',
-              subtitle: connectionSummary(monitor),
+              subtitle: 'Connect and manage your wearable',
               onTap: () => openScreen(context, const DeviceConnectionScreen()),
             ),
             kGap,
@@ -97,10 +128,55 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             const SectionTitle('Data and integrations'),
+            VitaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Keep history for',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final days in kRetentionChoices)
+                        ChoiceChip(
+                          key: Key('retention-$days'),
+                          label: Text(switch (days) {
+                            365 => '1 year',
+                            730 => '2 years',
+                            _ => '$days days',
+                          }),
+                          selected: settings.retentionDays == days,
+                          onSelected: (_) => _setRetention(context, app, days),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Daily summaries and activity are kept this long. Hourly '
+                    'detail is kept up to 90 days, minute detail 7 days and '
+                    'every reading 6 hours.',
+                    style: TextStyle(color: palette.muted, fontSize: 12),
+                  ),
+                  if (monitor.history.storageFailed && !monitor.simulating) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'History cannot be saved on this device. It will be lost '
+                      'when the app closes.',
+                      style: TextStyle(color: palette.danger),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            kGap,
             NavTile(
               icon: Icons.delete_outline,
               title: 'Clear stored readings',
-              subtitle: 'Heart rate, SpO₂, motion and battery history',
+              subtitle: 'Heart rate, SpO₂, motion, activity and battery history',
               onTap: () => _clearReadings(context, app),
             ),
             kGap,

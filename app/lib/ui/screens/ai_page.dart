@@ -32,7 +32,7 @@ class AiPage extends StatelessWidget {
                   : 'Results arriving from the device')
             : sample != null
             ? 'Awaiting model integration'
-            : 'Unavailable (no live data)';
+            : 'Unavailable';
 
         final fall = result == null
             ? 'Unavailable'

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vitasense/connection/monitor_controller.dart';
 import 'package:vitasense/emergency/emergency_controller.dart';
 import 'package:vitasense/emergency/notifier.dart';
+import 'package:vitasense/history/history_repository.dart';
+import 'package:vitasense/history/history_store.dart';
 import 'package:vitasense/models/ai_prediction.dart';
 import 'package:vitasense/models/safety_event.dart';
 import 'package:vitasense/models/telemetry.dart';
@@ -33,10 +35,12 @@ Future<void> settle() => Future<void>.delayed(Duration.zero);
 void main() {
   late MemoryStore store;
   late AppStorage storage;
+  late MemoryHistoryStore historyStore;
 
   setUp(() {
     store = MemoryStore();
     storage = AppStorage(store);
+    historyStore = MemoryHistoryStore();
   });
 
   MonitorController controller(
@@ -45,6 +49,7 @@ void main() {
   }) {
     final monitor = MonitorController(
       storage: storage,
+      history: HistoryRepository(store: historyStore),
       deviceSourceFactory: (_) => source,
       onSample: emergency?.observe,
       onSourceChanged: emergency?.onSourceReset,
@@ -128,11 +133,33 @@ void main() {
     monitor.setSimulation(true);
     await settle();
     expect(monitor.current?.simulated, isTrue);
+    expect(monitor.history.samples, isNotEmpty);
     await monitor.flushHistory();
-    expect(store.values.containsKey(AppStorage.historyKey), isFalse);
+    expect(historyStore.data['raw'] ?? const {}, isEmpty);
     monitor.setSimulation(false);
+    expect(monitor.history.samples, isEmpty);
     expect(monitor.current, isNull);
     expect(monitor.mode, MonitorMode.idle);
+  });
+
+  test('readings saved by the previous version are imported once', () async {
+    await storage.writeJson(AppStorage.historyKey, [sample().toJson()]);
+    final monitor = controller(FakeSource([sample()]));
+    await monitor.load();
+    expect(monitor.history.samples.single.heartRate, 78);
+    expect(store.values.containsKey(AppStorage.historyKey), isFalse);
+    expect(historyStore.data['raw'], isNotEmpty);
+  });
+
+  test('clearing history empties the database', () async {
+    final monitor = controller(FakeSource([sample()]));
+    monitor.connect('192.168.4.1');
+    await settle();
+    await monitor.flushHistory();
+    monitor.disconnect();
+    await monitor.clearHistory();
+    expect(monitor.history.samples, isEmpty);
+    expect(historyStore.data, isEmpty);
   });
 
   test('one event per risk episode, even across a short dropout', () async {

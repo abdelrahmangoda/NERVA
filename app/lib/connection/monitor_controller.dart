@@ -4,33 +4,35 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../ai/inference.dart';
+import '../history/history_repository.dart';
 import '../models/ai_prediction.dart';
 import '../models/telemetry.dart';
 import '../storage/app_storage.dart';
 import '../telemetry/esp32_source.dart';
 import '../telemetry/simulation_source.dart';
-import '../telemetry/telemetry_history.dart';
 import '../telemetry/telemetry_source.dart';
 
 const String kDefaultEndpoint = 'http://192.168.4.1/telemetry';
 const List<int> kPollSeconds = [1, 2, 5];
 const Duration _maxBackoff = Duration(seconds: 10);
-const Duration _persistEvery = Duration(seconds: 30);
+const Duration _persistEvery = Duration(seconds: 10);
 
 /// Where samples come from. Simulation is never selected automatically.
 enum MonitorMode { idle, device, simulation }
 
 enum ConnectionPhase { disconnected, connecting, connected, reconnecting }
 
-/// Owns the device connection, automatic polling and the reading history.
+/// Owns the device connection and automatic polling, and records readings.
 class MonitorController extends ChangeNotifier {
   MonitorController({
     required AppStorage storage,
+    HistoryRepository? history,
     InferenceEngine inference = const DeviceReportedInference(),
     TelemetrySource Function(Uri endpoint)? deviceSourceFactory,
     this.onSample,
     this.onSourceChanged,
   }) : _storage = storage,
+       _deviceHistory = history ?? HistoryRepository(),
        _inference = inference,
        _deviceSourceFactory = deviceSourceFactory ?? Esp32TelemetrySource.new;
 
@@ -44,15 +46,16 @@ class MonitorController extends ChangeNotifier {
   /// Called when the data source is replaced or stopped.
   final VoidCallback? onSourceChanged;
 
-  final TelemetryHistory _deviceHistory = TelemetryHistory();
-  final TelemetryHistory _simulationHistory = TelemetryHistory();
+  final HistoryRepository _deviceHistory;
+
+  /// Kept in memory only, so test data never mixes with real readings.
+  final HistoryRepository _simulationHistory = HistoryRepository();
 
   TelemetrySource? _source;
   Timer? _timer;
   int _generation = 0;
   bool _busy = false;
   bool _disposed = false;
-  bool _historyDirty = false;
   DateTime? _lastPersist;
 
   MonitorMode _mode = MonitorMode.idle;
@@ -89,19 +92,13 @@ class MonitorController extends ChangeNotifier {
   int get failures => _failures;
   bool get aquaticSimulation => _aquaticSimulation;
 
-  TelemetryHistory get history =>
+  HistoryRepository get history =>
       simulating ? _simulationHistory : _deviceHistory;
 
   Future<void> load() async {
-    final samples = await _storage.readJson(AppStorage.historyKey);
-    if (samples is List) {
-      _deviceHistory.addAll(
-        samples.map(Telemetry.fromJson).whereType<Telemetry>(),
-      );
-      if (!_deviceHistory.isEmpty) {
-        _lastDeviceUpdate = _deviceHistory.samples.last.timestamp;
-      }
-    }
+    await _deviceHistory.load();
+    await _importEarlierReadings();
+    _lastDeviceUpdate = _deviceHistory.lastRecordedAt;
     final saved = await _storage.readJson(AppStorage.connectionKey);
     if (saved is! Map) return;
     final endpoint = saved['endpoint'];
@@ -123,7 +120,7 @@ class MonitorController extends ChangeNotifier {
       return 'Enter a private IPv4 or localhost HTTP address';
     }
     _stop();
-    _simulationHistory.clear();
+    unawaited(_simulationHistory.clear());
     // Another device's update time would be misleading.
     if (uri.toString() != _endpoint) _lastDeviceUpdate = null;
     _endpoint = uri.toString();
@@ -149,7 +146,7 @@ class MonitorController extends ChangeNotifier {
   void setSimulation(bool enabled) {
     if (enabled == simulating) return;
     _stop();
-    _simulationHistory.clear();
+    unawaited(_simulationHistory.clear());
     if (enabled) {
       unawaited(flushHistory());
       _mode = MonitorMode.simulation;
@@ -186,21 +183,29 @@ class MonitorController extends ChangeNotifier {
   }
 
   Future<void> flushHistory() {
-    if (!_historyDirty) return Future<void>.value();
-    _historyDirty = false;
     _lastPersist = DateTime.now();
-    return _storage.writeJson(
-      AppStorage.historyKey,
-      _deviceHistory.samples.map((sample) => sample.toJson()).toList(),
-    );
+    return _deviceHistory.flush();
   }
 
-  Future<void> clearHistory() {
-    _deviceHistory.clear();
-    _simulationHistory.clear();
-    _historyDirty = false;
+  Future<void> clearHistory() async {
+    final cleared = _deviceHistory.clear();
+    unawaited(_simulationHistory.clear());
     notifyListeners();
-    return _storage.remove(AppStorage.historyKey);
+    await cleared;
+    await _storage.remove(AppStorage.historyKey);
+  }
+
+  /// Moves readings saved by the previous version into the history database.
+  Future<void> _importEarlierReadings() async {
+    final saved = await _storage.readJson(AppStorage.historyKey);
+    if (saved is! List) return;
+    for (final sample in saved.map(Telemetry.fromJson).whereType<Telemetry>()) {
+      _deviceHistory.record(sample);
+    }
+    await _deviceHistory.flush();
+    if (!_deviceHistory.storageFailed) {
+      await _storage.remove(AppStorage.historyKey);
+    }
   }
 
   @override
@@ -265,12 +270,11 @@ class MonitorController extends ChangeNotifier {
       _error = null;
       _failures = 0;
       if (sample.simulated) {
-        _simulationHistory.add(sample);
+        _simulationHistory.record(sample);
       } else {
         _phase = ConnectionPhase.connected;
         _lastDeviceUpdate = sample.timestamp;
-        _deviceHistory.add(sample);
-        _historyDirty = true;
+        _deviceHistory.record(sample);
         final last = _lastPersist;
         if (last == null || DateTime.now().difference(last) >= _persistEvery) {
           unawaited(flushHistory());

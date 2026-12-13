@@ -29,6 +29,8 @@ class SafetyEvent {
     required this.time,
     required this.aquatic,
     required this.details,
+    this.heartRate,
+    this.spo2,
     this.manual = false,
     this.simulated = false,
     this.reviewed = false,
@@ -42,6 +44,10 @@ class SafetyEvent {
   final DateTime time;
   final bool aquatic;
   final String details;
+
+  /// Readings at the moment of the event, when the device reported them.
+  final int? heartRate;
+  final int? spo2;
   final bool manual;
 
   /// Simulated events are never stored or sent anywhere.
@@ -58,6 +64,8 @@ class SafetyEvent {
     'time': time.toIso8601String(),
     'aquatic': aquatic,
     'details': details,
+    'hr': ?heartRate,
+    'spo2': ?spo2,
     'manual': manual,
     'reviewed': reviewed,
     'response': response.name,
@@ -91,6 +99,8 @@ class SafetyEvent {
       time: time,
       aquatic: json['aquatic'] == true,
       details: details,
+      heartRate: json['hr'] is int ? json['hr'] as int : null,
+      spo2: json['spo2'] is int ? json['spo2'] as int : null,
       manual: json['manual'] == true,
       reviewed: json['reviewed'] == true,
       response: EventResponse.values.firstWhere(

@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
 import '../../connection/monitor_controller.dart';
+import '../../history/bucket.dart';
+import '../../history/history_repository.dart';
 import '../../models/telemetry.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
-import '../widgets/connection_pill.dart';
 import '../widgets/gyro_panel.dart';
 import '../widgets/sos_button.dart';
+import '../widgets/sparkline.dart';
 import 'activity_detail_screen.dart';
 import 'battery_detail_screen.dart';
 import 'gyroscope_detail_screen.dart';
 import 'vital_detail_screen.dart';
 
+/// Health overview. Connection status and controls live only in Settings.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
@@ -27,15 +30,29 @@ class DashboardPage extends StatelessWidget {
         final palette = context.palette;
         final monitor = app.monitor;
         final sample = monitor.current;
+        final history = monitor.history;
+        final now = DateTime.now();
+        final end = now.add(const Duration(seconds: 1));
+        final recent = history.samplesBetween(
+          now.subtract(const Duration(minutes: 10)),
+          end,
+        );
+        final batteryTrend = history.buckets(
+          Resolution.minute,
+          now.subtract(const Duration(hours: 1)),
+          end,
+        );
+        final today = history.segments(
+          DateTime(now.year, now.month, now.day),
+          end,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const PageHeading(title: 'Your health'),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConnectionPill(monitor: monitor),
+            PageHeading(
+              title: 'Your health',
+              subtitle: '${weekdayLabel(now)} ${shortDate(now)}',
             ),
-            kGap,
             SafetyStatusCard(app: app),
             kGap,
             ResponsiveGrid(
@@ -47,6 +64,10 @@ class DashboardPage extends StatelessWidget {
                   unit: 'BPM',
                   icon: Icons.favorite_border,
                   color: palette.heartRate,
+                  trend: Sparkline(
+                    values: [for (final s in recent) s.heartRate?.toDouble()],
+                    color: palette.heartRate,
+                  ),
                   onTap: () => openScreen(
                     context,
                     const VitalDetailScreen.heartRate(),
@@ -59,6 +80,10 @@ class DashboardPage extends StatelessWidget {
                   unit: 'SpO₂ %',
                   icon: Icons.air,
                   color: palette.spo2,
+                  trend: Sparkline(
+                    values: [for (final s in recent) s.spo2?.toDouble()],
+                    color: palette.spo2,
+                  ),
                   onTap: () =>
                       openScreen(context, const VitalDetailScreen.spo2()),
                 ),
@@ -66,9 +91,10 @@ class DashboardPage extends StatelessWidget {
                   key: const Key('card-activity'),
                   label: 'Activity',
                   value: sample?.activity,
-                  unit: 'Reported activity',
+                  unit: "Today's mix",
                   icon: Icons.directions_walk,
                   color: palette.activity,
+                  trend: _ActivityBar(segments: today),
                   onTap: () =>
                       openScreen(context, const ActivityDetailScreen()),
                 ),
@@ -79,6 +105,13 @@ class DashboardPage extends StatelessWidget {
                   unit: '%',
                   icon: Icons.battery_std,
                   color: palette.battery,
+                  trend: Sparkline(
+                    values: [
+                      for (final bucket in batteryTrend)
+                        bucket[Metric.battery]?.average,
+                    ],
+                    color: palette.battery,
+                  ),
                   onTap: () =>
                       openScreen(context, const BatteryDetailScreen()),
                 ),
@@ -100,6 +133,52 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
+/// Today's activities as proportions of the recorded time.
+class _ActivityBar extends StatelessWidget {
+  const _ActivityBar({required this.segments});
+
+  final List<ActivitySegment> segments;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = <String, int>{};
+    for (final segment in segments) {
+      final seconds = segment.duration.inSeconds;
+      if (seconds > 0) {
+        totals[segment.activity] = (totals[segment.activity] ?? 0) + seconds;
+      }
+    }
+    return SizedBox(
+      height: 28,
+      child: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 8,
+            child: totals.isEmpty
+                ? ColoredBox(
+                    color: context.palette.border,
+                    child: const SizedBox.expand(),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final entry in totals.entries)
+                        Expanded(
+                          flex: entry.value,
+                          child: ColoredBox(
+                            color: activityColor(context, entry.key),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GyroCard extends StatelessWidget {
   const _GyroCard({required this.monitor});
 
@@ -108,7 +187,6 @@ class _GyroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final current = monitor.current?.motion.gyro;
     return VitaCard(
       key: const Key('card-gyroscope'),
       onTap: () => openScreen(context, const GyroscopeDetailScreen()),
@@ -129,24 +207,15 @@ class _GyroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          if (current == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Text(
-                'Unavailable',
-                style: TextStyle(color: palette.muted, fontSize: 20),
-              ),
-            )
-          else
-            GyroPanel(
-              samples: monitor.history.recent(
-                40,
-                within: const Duration(minutes: 5),
-              ),
-              current: current,
-              chartHeight: 130,
-              window: 40,
+          GyroPanel(
+            samples: monitor.history.recent(
+              40,
+              since: DateTime.now().subtract(const Duration(minutes: 5)),
             ),
+            current: monitor.current?.motion.gyro,
+            chartHeight: 110,
+            window: 40,
+          ),
         ],
       ),
     );
@@ -181,16 +250,16 @@ class AquaticModeTile extends StatelessWidget {
       title: const Text('Monitoring mode'),
       subtitle: Text(
         sample == null
-            ? 'Unavailable'
+            ? '—'
             : sample.aquatic
-            ? 'Aquatic (set by the device)'
-            : 'Land (set by the device)',
+            ? 'Aquatic'
+            : 'Land',
       ),
     );
   }
 }
 
-/// Overall state. It does not link to the AI tab.
+/// Health and safety overview. It does not link to the AI tab.
 class SafetyStatusCard extends StatelessWidget {
   const SafetyStatusCard({super.key, required this.app});
 
@@ -207,28 +276,24 @@ class SafetyStatusCard extends StatelessWidget {
     var color = riskColor(context, risk);
 
     if (emergency.sosActive) {
-      title = 'SOS ACTIVE';
+      title = 'SOS active';
       detail = 'Manual SOS recorded. Check History for its delivery status.';
       icon = Icons.sos;
       color = context.palette.danger;
     } else if (!monitor.live) {
-      icon = Icons.sensors_off;
-      if (monitor.mode == MonitorMode.idle) {
-        title = 'DEVICE DISCONNECTED';
-        detail = 'No live readings. Connect a wearable in Settings.';
-      } else if (monitor.phase == ConnectionPhase.connecting) {
-        title = 'CONNECTING';
-        detail = 'Waiting for the first sample.';
-      } else {
-        title = 'NO DATA';
-        detail = monitor.error ?? 'Waiting for data.';
-      }
+      title = 'Safety status';
+      detail = '—';
+      icon = Icons.shield_outlined;
     } else if (risk == RiskLevel.unknown) {
-      title = 'RISK UNAVAILABLE';
-      detail = 'Receiving telemetry. No risk classification reported.';
-      icon = Icons.info_outline;
+      title = 'Monitoring';
+      detail = 'No risk level reported.';
+      icon = Icons.shield_outlined;
     } else {
-      title = risk == RiskLevel.low ? 'LOW RISK' : risk.wire;
+      title = switch (risk) {
+        RiskLevel.low => 'Low risk',
+        RiskLevel.warning => 'Warning',
+        _ => 'Emergency',
+      };
       detail = monitor.simulating
           ? 'Simulated classification'
           : 'Reported by the device. Not a diagnosis.';
@@ -238,6 +303,7 @@ class SafetyStatusCard extends StatelessWidget {
     }
 
     return VitaCard(
+      tinted: true,
       child: Row(
         children: [
           Icon(icon, color: color, size: 34),

@@ -47,6 +47,7 @@ class MetricCard extends StatelessWidget {
     required this.icon,
     required this.color,
     this.onTap,
+    this.trend,
   });
 
   final String label;
@@ -56,11 +57,15 @@ class MetricCard extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
+  /// A small graph under the value.
+  final Widget? trend;
+
   @override
   Widget build(BuildContext context) {
     final muted = context.palette.muted;
     return VitaCard(
       onTap: onTap,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -72,7 +77,7 @@ class MetricCard extends StatelessWidget {
                 Icon(Icons.chevron_right, color: muted, size: 20),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             label,
             maxLines: 1,
@@ -87,10 +92,10 @@ class MetricCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                value ?? 'Unavailable',
+                value ?? '—',
                 style: TextStyle(
-                  fontSize: value == null ? 20 : 32,
-                  fontWeight: value == null ? FontWeight.w500 : FontWeight.w700,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
                   color: value == null ? muted : color,
                 ),
               ),
@@ -102,6 +107,7 @@ class MetricCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: muted, fontSize: 12),
           ),
+          if (trend != null) ...[const SizedBox(height: 6), trend!],
         ],
       ),
     );

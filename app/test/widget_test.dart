@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vitasense/app.dart';
 import 'package:vitasense/app_scope.dart';
+import 'package:vitasense/history/history_store.dart';
 import 'package:vitasense/models/safety_event.dart';
 import 'package:vitasense/models/telemetry.dart';
 import 'package:vitasense/storage/app_storage.dart';
+import 'package:vitasense/ui/widgets/trend_chart.dart';
 
 import 'support.dart';
 
@@ -20,6 +22,7 @@ Future<AppServices> pumpApp(
   addTearDown(tester.view.reset);
   final services = await AppServices.create(
     store: MemoryStore(),
+    historyStore: MemoryHistoryStore(),
     deviceSourceFactory: (_) => FakeSource(readings ?? [sample()]),
   );
   await tester.pumpWidget(VitaSenseApp(services: services));
@@ -44,6 +47,11 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+const _ranges = ['day', 'week', 'month', 'year', 'live'];
+
+Finder get _connectionWords =>
+    find.textContaining(RegExp('connect|no response', caseSensitive: false));
+
 const _cards = {
   'card-heart-rate': 'Heart rate',
   'card-spo2': 'Blood oxygen (SpO₂)',
@@ -53,15 +61,32 @@ const _cards = {
 };
 
 void main() {
-  testWidgets('disconnected dashboard invents nothing', (tester) async {
+  testWidgets('dashboard without a device shows placeholders only', (
+    tester,
+  ) async {
     final services = await pumpApp(tester);
-    expect(find.text('DEVICE DISCONNECTED'), findsOneWidget);
-    expect(find.text('Unavailable'), findsWidgets);
+    expect(find.text('—'), findsWidgets);
     expect(find.text('78'), findsNothing);
+    expect(_connectionWords, findsNothing);
+    expect(find.text('Unavailable'), findsNothing);
     expect(find.text(_simulationLabel), findsNothing);
     expect(find.textContaining('DEMO'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(services.monitor.simulating, isFalse);
+  });
+
+  testWidgets('a failing device puts no error on the dashboard', (
+    tester,
+  ) async {
+    final services = await pumpApp(
+      tester,
+      readings: [const FormatException('bad')],
+    );
+    await connect(tester, services);
+    expect(services.monitor.error, isNotNull);
+    expect(_connectionWords, findsNothing);
+    expect(find.textContaining('Invalid'), findsNothing);
+    expect(find.text('—'), findsWidgets);
   });
 
   testWidgets('every dashboard metric opens its detail screen', (tester) async {
@@ -75,6 +100,61 @@ void main() {
     }
   });
 
+  testWidgets('every metric screen has an empty state for all ranges', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    for (final key in _cards.keys) {
+      await tapVisible(tester, find.byKey(Key(key)));
+      expect(find.text('No measurement recorded yet'), findsOneWidget);
+      for (final range in _ranges) {
+        await tapVisible(tester, find.byKey(Key('range-$range')));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TrendChart), findsNothing);
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('earlier periods show their own readings and tooltips', (
+    tester,
+  ) async {
+    final services = await pumpApp(tester);
+    final now = DateTime.now();
+    services.monitor.history.record(
+      sample(at: DateTime(now.year, now.month, now.day - 1, 12), heartRate: 61),
+    );
+
+    await tapVisible(tester, find.byKey(const Key('card-heart-rate')));
+    expect(find.textContaining('Today'), findsWidgets);
+    expect(find.text('61 BPM'), findsNothing);
+
+    await tapVisible(tester, find.byKey(const Key('period-previous')));
+    expect(find.text('61 BPM'), findsNWidgets(2));
+    expect(find.byKey(const Key('chart-tooltip')), findsNothing);
+    await tapVisible(tester, find.byType(TrendChart));
+    expect(find.byKey(const Key('chart-tooltip')), findsOneWidget);
+    expect(find.textContaining('Average: 61 BPM'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('period-next')));
+    expect(find.text('61 BPM'), findsNothing);
+  });
+
+  testWidgets('the user sets the limit that lists readings', (tester) async {
+    final services = await pumpApp(tester);
+    await connect(tester, services);
+    await tapVisible(tester, find.byKey(const Key('card-heart-rate')));
+    expect(find.textContaining('No limit set'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('set-limits')));
+    await tester.enterText(find.byKey(const Key('limit-field-1')), '70');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(services.settings.heartRateHigh, 70);
+    expect(find.text('Highest 78 BPM'), findsOneWidget);
+  });
+
   testWidgets('gyroscope shows the three signed axis values', (tester) async {
     final services = await pumpApp(tester);
     await connect(tester, services);
@@ -83,6 +163,12 @@ void main() {
     expect(find.text('-2.5'), findsOneWidget);
     expect(find.text('3.5'), findsOneWidget);
     expect(find.textContaining('accel'), findsNothing);
+
+    FilterChip chip() =>
+        tester.widget<FilterChip>(find.byKey(const Key('axis-x')));
+    expect(chip().selected, isTrue);
+    await tapVisible(tester, find.byKey(const Key('axis-x')));
+    expect(chip().selected, isFalse);
   });
 
   testWidgets('the theme toggle switches between night and day', (tester) async {
@@ -183,7 +269,10 @@ void main() {
       await connect(tester, services);
       for (final key in _cards.keys) {
         await tapVisible(tester, find.byKey(Key(key)));
-        expect(tester.takeException(), isNull);
+        for (final range in _ranges) {
+          await tapVisible(tester, find.byKey(Key('range-$range')));
+          expect(tester.takeException(), isNull);
+        }
         await tester.pageBack();
         await tester.pumpAndSettle();
       }

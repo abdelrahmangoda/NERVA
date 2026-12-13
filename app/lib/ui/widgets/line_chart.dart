@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../telemetry/telemetry_history.dart';
+import '../../history/history_repository.dart';
 import '../../theme/app_theme.dart';
 
 /// One line. Null entries are missing readings and leave a gap.

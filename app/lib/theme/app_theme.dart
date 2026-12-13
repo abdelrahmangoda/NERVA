@@ -27,8 +27,8 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
   });
 
   static const night = VitaPalette(
-    background: Color(0xFF050506),
-    card: Color(0xFF131315),
+    background: Color(0xFF000000),
+    card: Color(0xFF121213),
     cardAlt: Color(0xFF1B1B1F),
     border: Color(0xFF2B2B30),
     text: Color(0xFFF4F3F7),
@@ -50,10 +50,10 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
   );
 
   static const day = VitaPalette(
-    background: Color(0xFFF7FAF9),
-    card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFEDF7F2),
-    border: Color(0xFFD6E7DF),
+    background: Color(0xFFF9FBFA),
+    card: Color(0xFFF0F8F4),
+    cardAlt: Color(0xFFE2F2EA),
+    border: Color(0xFFD2E6DC),
     text: Color(0xFF10302A),
     muted: Color(0xFF4A655E),
     accent: Color(0xFF0B6B61),

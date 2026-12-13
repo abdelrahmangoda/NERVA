@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app_scope.dart';
-import '../../theme/app_theme.dart';
-import 'cards.dart';
 
 /// Frame for pushed screens. Rebuilds with telemetry, events and settings.
 class DetailScaffold extends StatelessWidget {
@@ -36,35 +34,6 @@ class DetailScaffold extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Explains why a screen is not showing live values.
-class NotLiveNotice extends StatelessWidget {
-  const NotLiveNotice({super.key, required this.app});
-
-  final AppServices app;
-
-  @override
-  Widget build(BuildContext context) {
-    if (app.monitor.live) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: VitaCard(
-        tinted: true,
-        child: Row(
-          children: [
-            Icon(Icons.sensors_off, color: context.palette.muted),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Not receiving live data. Anything below was recorded earlier.',
-              ),
-            ),
-          ],
         ),
       ),
     );

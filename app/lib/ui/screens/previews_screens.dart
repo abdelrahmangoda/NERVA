@@ -4,7 +4,6 @@ import '../../models/safety_event.dart';
 import '../format.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
-import '../widgets/connection_pill.dart';
 import '../widgets/detail_scaffold.dart';
 import 'event_detail_screen.dart';
 
@@ -28,11 +27,6 @@ class LifeguardPreviewScreen extends StatelessWidget {
             'Preview only. It shows events on this phone; lifeguard accounts '
             'and remote monitoring are not connected.',
           ),
-        ),
-        kGap,
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConnectionPill(monitor: app.monitor),
         ),
         const SectionTitle('Open events'),
         if (open.isEmpty) const VitaCard(child: Text('No open events.')),
@@ -73,10 +67,10 @@ class AdminPreviewScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InfoRow(
-              icon: Icons.watch_outlined,
-              label: 'Wearable',
-              value: connectionSummary(app.monitor),
+            const InfoRow(
+              icon: Icons.cloud_outlined,
+              label: 'Backend',
+              value: 'Not connected',
             ),
             const InfoRow(
               icon: Icons.people_outline,

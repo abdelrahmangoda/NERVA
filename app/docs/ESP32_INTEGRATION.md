@@ -61,7 +61,7 @@ No existing field was renamed or removed.
 - `-1` in `heartRate`, `spo2`, `battery` or `depth` is also read as unavailable, because the TinyML sketch uses it as a placeholder.
 - Any other out-of-range or non-numeric reading rejects the whole sample.
 - At least one reading, activity or risk level must be present.
-- There is no fall-status or charging field. The AI tab reports a fall only when `activity` names one, and charging state shows as unavailable.
+- There is no fall-status or charging field. The AI tab reports a fall only when `activity` names one, and no charging state or runtime estimate is shown.
 
 ## Behaviour on risk
 
@@ -83,11 +83,12 @@ A successful mock test verifies the software interface, not the circuit.
 
 ## Acceptance checklist
 
-1. First start: disconnected, readings unavailable, no banner, simulation off.
+1. First start: no device, readings show —, no banner, simulation off.
 2. Connect to the mock: values and the three-line gyro chart update; open each card.
-3. Send `null` for a field or remove it: it shows as unavailable. Remove `riskLevel`: risk is unavailable.
+3. Send `null` for a field or remove it: it shows as — and Device Connection lists it as unavailable. Remove `riskLevel`: the overview says no risk level is reported.
 4. `mode: AQUATIC`: depth and submersion appear on the Aquatic tab.
 5. `WARNING` / `EMERGENCY`: banner, event details and history. Delivery reads "No message sent".
-6. Stop the mock: readings clear, status shows reconnecting, then it recovers when restarted.
-7. Restart the app: address, history and theme are kept.
-8. Repeat on a real Android phone.
+6. Stop the mock: the dashboard shows — with no error text; Device Connection shows reconnecting, then recovers when restarted.
+7. Restart the app: address, history and theme are kept (on web, use the same port).
+8. Open each metric: switch Live, Day, Week, Month and Year, step back a period and tap a chart point.
+9. Repeat on a real Android phone.

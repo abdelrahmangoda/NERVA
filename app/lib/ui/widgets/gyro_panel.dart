@@ -4,7 +4,32 @@ import '../../models/telemetry.dart';
 import '../../theme/app_theme.dart';
 import 'line_chart.dart';
 
-/// Current X/Y/Z values with their rolling three-line chart.
+/// Current X/Y/Z angular velocity side by side.
+class GyroValues extends StatelessWidget {
+  const GyroValues({super.key, required this.current});
+
+  /// Live reading, or null when the gyroscope is not reporting.
+  final Axes? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      children: [
+        for (final (label, color, value) in [
+          ('X', palette.axisX, current?.x),
+          ('Y', palette.axisY, current?.y),
+          ('Z', palette.axisZ, current?.z),
+        ])
+          Expanded(
+            child: _AxisValue(label: label, color: color, value: value),
+          ),
+      ],
+    );
+  }
+}
+
+/// Compact rolling three-line chart for the dashboard.
 class GyroPanel extends StatelessWidget {
   const GyroPanel({
     super.key,
@@ -16,8 +41,6 @@ class GyroPanel extends StatelessWidget {
 
   /// Recent samples, oldest first.
   final List<Telemetry> samples;
-
-  /// Live reading, or null when the gyroscope is not reporting.
   final Axes? current;
   final double chartHeight;
   final int window;
@@ -26,21 +49,14 @@ class GyroPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final axes = [
-      ('X', palette.axisX, current?.x, (Axes a) => a.x),
-      ('Y', palette.axisY, current?.y, (Axes a) => a.y),
-      ('Z', palette.axisZ, current?.z, (Axes a) => a.z),
+      ('X', palette.axisX, (Axes a) => a.x),
+      ('Y', palette.axisY, (Axes a) => a.y),
+      ('Z', palette.axisZ, (Axes a) => a.z),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            for (final (label, color, value, _) in axes)
-              Expanded(
-                child: _AxisValue(label: label, color: color, value: value),
-              ),
-          ],
-        ),
+        GyroValues(current: current),
         const SizedBox(height: 10),
         LiveLineChart(
           height: chartHeight,
@@ -51,7 +67,7 @@ class GyroPanel extends StatelessWidget {
               'Angular velocity chart for the X, Y and Z axes in degrees per second',
           times: [for (final sample in samples) sample.timestamp],
           series: [
-            for (final (label, color, _, select) in axes)
+            for (final (label, color, select) in axes)
               ChartSeries(label, color, [
                 for (final sample in samples)
                   sample.motion.gyro == null

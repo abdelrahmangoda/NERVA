@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/cards.dart';
-import '../widgets/connection_pill.dart';
 import 'dashboard_page.dart';
 
 class AquaticPage extends StatelessWidget {
@@ -26,11 +25,6 @@ class AquaticPage extends StatelessWidget {
               title: 'Aquatic safety',
               subtitle: 'Depth and submersion monitoring',
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConnectionPill(monitor: monitor),
-            ),
-            kGap,
             VitaCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: AquaticModeTile(monitor: monitor),

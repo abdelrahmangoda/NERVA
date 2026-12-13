@@ -84,6 +84,8 @@ class EmergencyController extends ChangeNotifier {
         time: sample.timestamp,
         aquatic: sample.aquatic,
         simulated: sample.simulated,
+        heartRate: sample.heartRate,
+        spo2: sample.spo2,
         details:
             'Risk level reported by ${sample.simulated ? 'the simulation' : 'the device'}. '
             'Not a medical diagnosis.\n'
