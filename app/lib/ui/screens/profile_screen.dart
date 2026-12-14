@@ -449,10 +449,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             (a) => _fainting = a,
                           ),
                         ),
-                        Text(
-                          'Leave out faints with an obvious cause.',
-                          style: TextStyle(color: palette.muted, fontSize: 12),
-                        ),
                         if (_fainting == Fainting.yes) ...[
                           kGap,
                           TextField(
