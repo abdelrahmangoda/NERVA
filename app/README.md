@@ -78,8 +78,8 @@ Firebase packages are listed in `pubspec.yaml` but never initialised.
 - Choose a real application ID (now `com.example.vitasense`) and a release signing key (release currently uses the debug key).
 - `targetSdk` is pinned to 36. Targeting 37 requires requesting `ACCESS_LOCAL_NETWORK` at runtime first.
 - Android automatic backup is off (`android:allowBackup="false"`), so data does not move to a new phone.
-- The splash screen follows the phone's light or dark setting, not the in-app Day/Night switch.
-- Icons and splash art come from `tools/generate_brand.py`; dashboard icons from `tools/generate_icons.py`. Font and icon licences are in `THIRD_PARTY_LICENSES.md`.
+- The splash is the same in Day and Night mode. The native and web placeholders are plain burgundy; the animation is in `lib/ui/splash`, and is skipped when reduced motion is on.
+- Icons and the native splash come from `tools/generate_brand.py`; dashboard icons from `tools/generate_icons.py`. Font and icon licences are in `THIRD_PARTY_LICENSES.md`.
 - Test a release build on a real phone with the wearable. Local HTTP has not been verified in release mode.
 - Monitoring runs only while the app is running; there is no background service.
 

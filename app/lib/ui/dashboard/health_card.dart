@@ -31,10 +31,14 @@ class HealthCard extends StatelessWidget {
     };
     final urgent =
         level == HealthLevel.critical || level == HealthLevel.warning;
-    final title = urgent ? Colors.white : palette.onHero;
-    final detail = urgent ? Colors.white : palette.onHeroMuted;
+    // The emergency card shares the SOS button's text colour.
+    final onUrgent = level == HealthLevel.critical
+        ? palette.onEmergency
+        : Colors.white;
+    final title = urgent ? onUrgent : palette.onHero;
+    final detail = urgent ? onUrgent : palette.onHeroMuted;
     final unavailable = level == HealthLevel.unavailable;
-    final ring = urgent ? Colors.white : palette.heroAccent;
+    final ring = urgent ? onUrgent : palette.heroAccent;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -147,10 +151,10 @@ class _Badge extends StatelessWidget {
         size: 30,
         color: Colors.white,
       ),
-      HealthLevel.critical => const AppIcon(
+      HealthLevel.critical => AppIcon(
         AppGlyph.alertCircle,
         size: 30,
-        color: Colors.white,
+        color: palette.onEmergency,
       ),
       // Grey for unknown, so it never reads as healthy.
       HealthLevel.unavailable => Container(

@@ -133,9 +133,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     info: Color(0xFF2563EB),
     unknown: Color(0xFF64748B),
     onSeverity: Color(0xFFFFFFFF),
-    emergencyFill: Color(0xFFDC2626),
-    emergencyPressed: Color(0xFFB91C1C),
-    onEmergency: Color(0xFFFFFFFF),
+    emergencyFill: Color(0xFFB91C2C),
+    emergencyPressed: Color(0xFF991B1B),
+    onEmergency: kIvory,
     shadow: Color(0x24883B22),
     hero: kBurgundy,
     heroEnd: Color(0xFF7E0C18),
@@ -190,7 +190,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color unknown;
   /// Text on a solid severity colour.
   final Color onSeverity;
-  /// Filled SOS button.
+  /// Filled SOS button and the active emergency card.
   final Color emergencyFill;
   final Color emergencyPressed;
   final Color onEmergency;

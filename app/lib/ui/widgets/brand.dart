@@ -19,7 +19,7 @@ class BrandMark extends StatelessWidget {
       label: 'PrediVit logo',
       image: true,
       child: CustomPaint(
-        size: Size(height * _BrandMarkPainter.aspect, height),
+        size: Size(height * Monogram.aspect, height),
         painter: _BrandMarkPainter(
           palette.brand,
           palette.brandAlt,
@@ -30,13 +30,40 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// Geometry from the approved identity board, in a 100 by 100 box.
+/// The approved logo geometry, from the identity board, in a 100 by 100 box.
+/// The header mark and the animated splash both draw these.
+abstract final class Monogram {
+  /// The drawn part of the box: x 7.5 to 93.5, y 13.5 to 86.5.
+  static const Rect bounds = Rect.fromLTRB(7.5, 13.5, 93.5, 86.5);
+  static const double aspect = 86 / 73;
+  static const double strokeWidth = 13;
+
+  /// The V is first cut out of the P with this wider stroke.
+  static const double gapWidth = 21;
+
+  static Path p() => Path()
+    ..moveTo(14, 80)
+    ..lineTo(14, 20)
+    ..lineTo(29, 20)
+    ..cubicTo(40, 20, 46, 26, 46, 35)
+    ..cubicTo(46, 44, 40, 50, 29, 50)
+    ..lineTo(14, 50);
+
+  static Path v() => Path()
+    ..moveTo(50, 40)
+    ..lineTo(68, 80)
+    ..lineTo(87, 20);
+
+  static Paint stroke(Color color, double width) => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..color = color;
+}
+
 class _BrandMarkPainter extends CustomPainter {
   const _BrandMarkPainter(this.first, this.second, this.knockout);
-
-  // The drawn part of the box: x 7.5 to 93.5, y 13.5 to 86.5.
-  static const Rect _bounds = Rect.fromLTRB(7.5, 13.5, 93.5, 86.5);
-  static const double aspect = 86 / 73;
 
   final Color first;
   final Color second;
@@ -45,29 +72,13 @@ class _BrandMarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas
-      ..scale(size.height / _bounds.height)
-      ..translate(-_bounds.left, -_bounds.top);
-    final p = Path()
-      ..moveTo(14, 80)
-      ..lineTo(14, 20)
-      ..lineTo(29, 20)
-      ..cubicTo(40, 20, 46, 26, 46, 35)
-      ..cubicTo(46, 44, 40, 50, 29, 50)
-      ..lineTo(14, 50);
-    final v = Path()
-      ..moveTo(50, 40)
-      ..lineTo(68, 80)
-      ..lineTo(87, 20);
-    Paint stroke(Color color, double width) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color;
+      ..scale(size.height / Monogram.bounds.height)
+      ..translate(-Monogram.bounds.left, -Monogram.bounds.top);
+    final v = Monogram.v();
     canvas
-      ..drawPath(p, stroke(first, 13))
-      ..drawPath(v, stroke(knockout, 21))
-      ..drawPath(v, stroke(second, 13));
+      ..drawPath(Monogram.p(), Monogram.stroke(first, Monogram.strokeWidth))
+      ..drawPath(v, Monogram.stroke(knockout, Monogram.gapWidth))
+      ..drawPath(v, Monogram.stroke(second, Monogram.strokeWidth));
   }
 
   @override

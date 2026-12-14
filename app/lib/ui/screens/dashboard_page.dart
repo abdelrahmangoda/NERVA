@@ -76,7 +76,7 @@ class DashboardPage extends StatelessWidget {
                     ? TextButton(
                         onPressed: app.emergency.resetSos,
                         style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
+                          foregroundColor: context.palette.onEmergency,
                           padding: EdgeInsets.zero,
                         ),
                         child: const Text('Reset SOS'),

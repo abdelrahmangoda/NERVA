@@ -43,33 +43,14 @@
 
   <title>PrediVit</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#790B13">
   <style>
-    body { margin: 0; background: #FFF0DC; }
-    #splash {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-    }
-    #splash img { width: 220px; height: 170px; }
-    @media (prefers-color-scheme: dark) {
-      body { background: #000000; }
-    }
+    /* Plain burgundy until Flutter draws the animated splash over it, in both
+       light and dark browser settings. */
+    html, body { margin: 0; background: #790B13; }
   </style>
 </head>
 <body>
-  <picture id="splash">
-    <source media="(prefers-color-scheme: dark)" srcset="icons/splash-dark.png">
-    <img src="icons/splash-light.png" alt="PrediVit. Predict Early. Protect Life.">
-  </picture>
-  <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var splash = document.getElementById('splash');
-      if (splash) splash.remove();
-    });
-  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

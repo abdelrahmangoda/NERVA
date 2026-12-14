@@ -32,12 +32,14 @@ class AppServices {
   }) async {
     final storage = AppStorage(store ?? PreferencesStore());
     final settings = SettingsController(storage);
-    await settings.load();
     final profile = ProfileController(profileStore ?? SecureStore());
-    await profile.load();
     final emergency = EmergencyController(storage: storage, notifier: notifier);
-    await emergency.load();
-    final database = historyStore ?? await _openHistoryStore();
+    // Independent of each other, so they load together.
+    final opening = historyStore == null
+        ? _openHistoryStore()
+        : Future<HistoryStore?>.value(historyStore);
+    await Future.wait([settings.load(), profile.load(), emergency.load()]);
+    final database = await opening;
     final history = HistoryRepository(
       store: database,
       retentionDays: settings.retentionDays,

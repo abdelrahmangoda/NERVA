@@ -20,9 +20,20 @@ void main() {
     expect(AppPalette.day.warning, const Color(0xFFB45309));
     expect(AppPalette.day.info, const Color(0xFF2563EB));
     expect(AppPalette.night.background, const Color(0xFF000000));
+    expect(AppPalette.night.emergencyFill, const Color(0xFFDC2626));
+    expect(AppPalette.night.emergencyPressed, const Color(0xFFB91C1C));
+    expect(AppPalette.night.onEmergency, const Color(0xFFFFFFFF));
+    expect(AppPalette.day.emergencyFill, const Color(0xFFB91C2C));
+    expect(AppPalette.day.emergencyPressed, const Color(0xFF991B1B));
+    expect(AppPalette.day.onEmergency, const Color(0xFFFFF0DC));
     for (final palette in [AppPalette.night, AppPalette.day]) {
-      expect(palette.emergencyFill, const Color(0xFFDC2626));
-      expect(palette.emergencyPressed, const Color(0xFFB91C1C));
+      for (final fill in [palette.emergencyFill, palette.emergencyPressed]) {
+        expect(
+          _contrast(palette.onEmergency, fill),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      expect(palette.emergencyFill, isNot(palette.accent));
     }
   });
 

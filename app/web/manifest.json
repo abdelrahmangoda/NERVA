@@ -3,7 +3,7 @@
     "short_name": "PrediVit",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFF0DC",
+    "background_color": "#790B13",
     "theme_color": "#790B13",
     "description": "PrediVit: Predict Early. Protect Life.",
     "orientation": "portrait-primary",
