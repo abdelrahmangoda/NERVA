@@ -14,10 +14,10 @@ const Duration _episodeMemory = Duration(seconds: 30);
 /// Turns reported risk into events, and handles manual SOS.
 class EmergencyController extends ChangeNotifier {
   EmergencyController({
-    required AppStorage storage,
+    required this._storage,
     this.notifier = const UnconfiguredNotifier(),
     this.sendTimeout = const Duration(seconds: 15),
-  }) : _storage = storage;
+  });
 
   final AppStorage _storage;
   final EmergencyNotifier notifier;

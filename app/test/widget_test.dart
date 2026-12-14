@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vitasense/app.dart';
 import 'package:vitasense/app_scope.dart';
+import 'package:vitasense/connection/monitor_controller.dart';
 import 'package:vitasense/history/history_store.dart';
 import 'package:vitasense/models/ai_prediction.dart';
 import 'package:vitasense/models/safety_event.dart';
@@ -333,10 +334,12 @@ void main() {
       '192.168.4.1',
     );
     await tapVisible(tester, find.text('Connect'));
-    expect(find.text('Connected'), findsOneWidget);
+    expect(services.monitor.phase, ConnectionPhase.connected);
+    expect(find.text('Wi-Fi Connected'), findsOneWidget);
     expect(services.monitor.endpoint, 'http://192.168.4.1/telemetry');
 
     await tapVisible(tester, find.text('Disconnect'));
+    expect(services.monitor.phase, ConnectionPhase.disconnected);
     expect(find.text('Disconnected'), findsOneWidget);
     expect(services.monitor.current, isNull);
   });
@@ -436,12 +439,34 @@ void main() {
 
   testWidgets('the alert floats without moving the dashboard', (tester) async {
     final services = await pumpApp(tester);
-    final card = find.byKey(const Key('card-health'));
-    final before = tester.getTopLeft(card);
+    const keys = [
+      'card-health',
+      'card-heart-rate',
+      'card-activity',
+      'card-alerts',
+    ];
+    List<Offset> positions() => [
+      for (final key in keys) tester.getTopLeft(find.byKey(Key(key))),
+    ];
+    // The dashboard is scaled to the screen, so positions carry floating-point
+    // noise. A real shift would be far larger than this.
+    final unmoved = lessThan(0.001);
+
+    final before = positions().first;
     await services.emergency.triggerSos();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('event-banner')), findsOneWidget);
-    expect(tester.getTopLeft(card), before);
+    expect((positions().first - before).distance, unmoved);
+
+    // With the SOS still active, removing only the alert moves nothing.
+    final withAlert = positions();
+    await clearAlerts(tester, services);
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+    expect(services.emergency.sosActive, isTrue);
+    final without = positions();
+    for (var i = 0; i < keys.length; i++) {
+      expect((without[i] - withAlert[i]).distance, unmoved, reason: keys[i]);
+    }
   });
 
   testWidgets('Cancel keeps the alert, and swiping does not remove it', (

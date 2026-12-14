@@ -28,17 +28,15 @@ const String kProfileRequired =
 /// Owns the device connection and automatic polling, and records readings.
 class MonitorController extends ChangeNotifier {
   MonitorController({
-    required AppStorage storage,
+    required this._storage,
     HistoryRepository? history,
-    InferenceEngine inference = const DeviceReportedInference(),
+    this._inference = const DeviceReportedInference(),
     TelemetrySource Function(Uri endpoint)? deviceSourceFactory,
     this.onSample,
     this.onSourceChanged,
     bool Function()? canConnect,
   }) : _canConnect = canConnect ?? (() => true),
-       _storage = storage,
        _deviceHistory = history ?? HistoryRepository(),
-       _inference = inference,
        _deviceSourceFactory = deviceSourceFactory ?? Esp32TelemetrySource.new;
 
   /// Whether a wearable may be connected. It only gates new connections, so

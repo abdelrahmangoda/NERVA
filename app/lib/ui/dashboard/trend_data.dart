@@ -84,7 +84,7 @@ TrendData _live(HistoryRepository history, Metric metric, DateTime now) {
   for (final sample in samples) {
     final time = sample.timestamp;
     final current = time.millisecondsSinceEpoch ~/ step;
-    final broken = last != null && time.difference(last!) > gap;
+    final broken = last != null && time.difference(last) > gap;
     if (current != slot || broken) close();
     if (broken) points.add(null);
     slot = current;

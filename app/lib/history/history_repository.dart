@@ -65,10 +65,9 @@ class LastReading {
 class HistoryRepository {
   HistoryRepository({
     this.store,
-    int retentionDays = kDefaultRetentionDays,
+    this._retentionDays = kDefaultRetentionDays,
     DateTime Function()? clock,
-  }) : _retentionDays = retentionDays,
-       _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now;
 
   final HistoryStore? store;
   final DateTime Function() _clock;
