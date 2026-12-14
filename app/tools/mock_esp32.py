@@ -1,4 +1,4 @@
-"""Synthetic local telemetry for VitaSense. Run on a trusted test network only."""
+"""Synthetic local telemetry for PrediVit. Run on a trusted test network only."""
 import argparse
 import json
 import math
@@ -16,17 +16,16 @@ def payload(elapsed, placeholders=False):
     activity = 'Potential fall' if event else 'Walking'
     if placeholders:
         # Mirrors ai/iot/vitasense_esp32.ino before its sensors are wired.
-        return {'deviceId': 'WG014', 'mode': 'LAND',
-                'activity': activity.upper(), 'heartRate': -1, 'spo2': -1,
-                'depth': -1.0, 'riskLevel': risk, 'modelConfidence': 0.93,
-                'battery': -1}
+        return {'deviceId': 'WG014', 'activity': activity.upper(),
+                'heartRate': -1, 'spo2': -1, 'riskLevel': risk,
+                'modelConfidence': 0.93, 'battery': -1}
     swing = 120.0 if event else 8.0
-    return {'mode': 'LAND', 'heartRate': 76 + int(elapsed) % 6, 'spo2': 98,
+    return {'heartRate': 76 + int(elapsed) % 6, 'spo2': 98,
             'gyroX': round(swing * math.sin(elapsed / 3), 2),
             'gyroY': round(-swing * 0.6 * math.cos(elapsed / 4), 2),
             'gyroZ': round(swing * 0.4 * math.sin(elapsed / 2 + 1), 2),
             'accelX': 0.3, 'accelY': -0.2, 'accelZ': 9.8,
-            'battery': 82, 'depth': 0, 'submersion': 0,
+            'battery': 82, 'fallDetected': event,
             'activity': activity, 'riskLevel': risk}
 
 

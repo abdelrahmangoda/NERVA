@@ -66,11 +66,7 @@ class AlertCard extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                event.manual
-                    ? 'SOS'
-                    : event.aquatic
-                    ? 'Aquatic'
-                    : 'Risk alert',
+                event.manual ? 'SOS' : 'Risk alert',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: palette.muted, fontSize: 12),

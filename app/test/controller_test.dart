@@ -193,7 +193,7 @@ void main() {
 
   test('SOS is never reported as delivered without a service', () async {
     final emergency = EmergencyController(storage: storage);
-    final event = await emergency.triggerSos(aquatic: false);
+    final event = await emergency.triggerSos();
     expect(event.delivery, DeliveryStatus.notSent);
     expect(emergency.sosActive, isTrue);
   });
@@ -208,11 +208,11 @@ void main() {
       notifier: _Notifier(false),
     );
     expect(
-      (await confirmed.triggerSos(aquatic: false)).delivery,
+      (await confirmed.triggerSos()).delivery,
       DeliveryStatus.delivered,
     );
     expect(
-      (await unconfirmed.triggerSos(aquatic: false)).delivery,
+      (await unconfirmed.triggerSos()).delivery,
       DeliveryStatus.failed,
     );
   });
@@ -225,7 +225,6 @@ void main() {
     );
     final simulated = Telemetry(
       timestamp: DateTime.now(),
-      aquatic: true,
       origin: TelemetryOrigin.simulation,
     );
     emergency.observe(

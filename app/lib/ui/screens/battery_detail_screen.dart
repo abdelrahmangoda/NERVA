@@ -123,7 +123,7 @@ class BatteryDetailScreen extends StatelessWidget {
     BuildContext context,
     String title,
     List<BarGroup> groups,
-    VitaPalette palette,
+    AppPalette palette,
   ) => SectionCard(
     title: title,
     children: [
@@ -143,7 +143,7 @@ class BatteryDetailScreen extends StatelessWidget {
   );
 
   /// The last seven days, oldest first.
-  List<BarGroup> _days(HistoryRepository history, VitaPalette palette) {
+  List<BarGroup> _days(HistoryRepository history, AppPalette palette) {
     final now = DateTime.now();
     return [
       for (var back = 6; back >= 0; back--)
@@ -159,7 +159,7 @@ class BatteryDetailScreen extends StatelessWidget {
   }
 
   /// The last four weeks, oldest first.
-  List<BarGroup> _weeks(HistoryRepository history, VitaPalette palette) {
+  List<BarGroup> _weeks(HistoryRepository history, AppPalette palette) {
     var period = Period.containing(HistoryRange.week, DateTime.now());
     final weeks = <Period>[];
     for (var i = 0; i < 4; i++) {

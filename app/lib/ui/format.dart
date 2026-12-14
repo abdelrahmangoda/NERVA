@@ -34,6 +34,12 @@ String _two(int value) => value.toString().padLeft(2, '0');
 
 String hourLabel(DateTime time) => '${_two(time.hour)}:${_two(time.minute)}';
 
+/// For example "10:24 AM".
+String clock12(DateTime time) {
+  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+  return '$hour:${_two(time.minute)} ${time.hour < 12 ? 'AM' : 'PM'}';
+}
+
 String clockLabel(DateTime time) => '${hourLabel(time)}:${_two(time.second)}';
 
 String dateLabel(DateTime time) =>
@@ -147,10 +153,9 @@ Color riskColor(BuildContext context, RiskLevel risk) =>
 Color activityColor(BuildContext context, String activity) {
   final palette = context.palette;
   final name = activity.toLowerCase();
-  if (name.contains('fall') || name.contains('distress')) return palette.danger;
+  if (name.contains('fall')) return palette.danger;
   if (name.contains('walk')) return palette.activity;
   if (name.contains('run')) return palette.battery;
-  if (name.contains('swim')) return palette.spo2;
   if (name.contains('inact') || name.contains('rest')) return palette.muted;
   final others = [palette.info, palette.heartRate, palette.axisZ];
   final code = name.codeUnits.fold<int>(0, (sum, unit) => sum + unit);

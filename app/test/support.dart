@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:vitasense/models/telemetry.dart';
+import 'package:vitasense/profile/user_profile.dart';
 import 'package:vitasense/telemetry/telemetry_source.dart';
 
 /// Returns each result in turn, then keeps repeating the last one.
@@ -29,9 +33,10 @@ Telemetry sample({
   int? heartRate = 78,
   Axes? gyro = const Axes(1.5, -2.5, 3.5),
   int? battery = 82,
+  bool? fallDetected,
 }) => Telemetry(
   timestamp: at ?? DateTime.now(),
-  aquatic: false,
+  fallDetected: fallDetected,
   heartRate: heartRate,
   spo2: 98,
   battery: battery,
@@ -39,3 +44,30 @@ Telemetry sample({
   activity: activity,
   risk: risk,
 );
+
+/// Synthetic answers that fill every required question.
+UserProfile completeProfile() => UserProfile(
+  fullName: 'Test Person',
+  birth: DateTime(1990, 6, 15),
+  gender: Gender.undisclosed,
+  heightCm: 175,
+  weightKg: 70,
+  smoking: Smoking.never,
+  conditions: const {Condition.none},
+  falls: Answer.no,
+  fainting: Answer.undisclosed,
+  takesMedication: Answer.no,
+);
+
+/// Loads the app font so layout tests measure real text. Call from setUpAll.
+Future<void> loadAppFont() async {
+  final loader = FontLoader('Figtree');
+  for (final weight in const [400, 500, 600, 700, 800]) {
+    loader.addFont(
+      File(
+        'assets/fonts/Figtree-$weight.ttf',
+      ).readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
+    );
+  }
+  await loader.load();
+}

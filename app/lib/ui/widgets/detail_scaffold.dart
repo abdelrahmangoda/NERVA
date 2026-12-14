@@ -24,6 +24,7 @@ class DetailScaffold extends StatelessWidget {
                 app.monitor,
                 app.emergency,
                 app.settings,
+                app.profile,
               ]),
               builder: (context, _) => SingleChildScrollView(
                 padding: const EdgeInsets.all(18),

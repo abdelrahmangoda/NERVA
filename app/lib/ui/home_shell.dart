@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
-import '../theme/app_theme.dart';
 import 'screens/ai_page.dart';
-import 'screens/aquatic_page.dart';
 import 'screens/dashboard_page.dart';
 import 'screens/history_page.dart';
+import 'screens/movement_page.dart';
 import 'screens/settings_page.dart';
+import 'widgets/bottom_bar.dart';
+import 'widgets/design_width.dart';
 import 'widgets/header.dart';
 
 /// Header, tabs and bottom navigation.
@@ -18,76 +19,62 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const List<Widget> _pages = [
-    DashboardPage(),
-    AquaticPage(),
-    AiPage(),
-    HistoryPage(),
-    SettingsPage(),
-  ];
+  AppTab _tab = AppTab.home;
 
-  int _tab = 0;
+  void _open(AppTab tab) => setState(() => _tab = tab);
 
   @override
   Widget build(BuildContext context) {
-    final settings = AppScope.of(context).settings;
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 78,
-        titleSpacing: 16,
-        title: const BrandChip(),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: ListenableBuilder(
-              listenable: settings,
-              builder: (context, _) => ThemeToggle(
-                night: settings.night,
-                onChanged: settings.setNight,
+    final app = AppScope.of(context);
+    final header = ListenableBuilder(
+      listenable: Listenable.merge([app.monitor, app.settings, app.emergency]),
+      builder: (context, _) => BrandHeader(
+        monitor: app.monitor,
+        night: app.settings.night,
+        onNightChanged: app.settings.setNight,
+        unread: app.emergency
+            .queue(simulating: app.monitor.simulating)
+            .isNotEmpty,
+        onAlerts: () => _open(AppTab.history),
+      ),
+    );
+
+    final body = _tab == AppTab.home
+        // The dashboard is drawn at the reference width and scaled.
+        ? DesignWidth(
+            child: DashboardPage(onOpenHistory: () => _open(AppTab.history)),
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: switch (_tab) {
+                  AppTab.movement => const MovementPage(),
+                  AppTab.ai => const AiPage(),
+                  AppTab.history => const HistoryPage(),
+                  _ => const SettingsPage(),
+                },
               ),
             ),
-          ),
-        ],
-      ),
+          );
+
+    return Scaffold(
       body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: SingleChildScrollView(
-              key: ValueKey(_tab),
-              padding: const EdgeInsets.all(18),
-              child: _pages[_tab],
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: context.palette.border)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (value) => setState(() => _tab = value),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              label: 'Home',
-            ),
-            NavigationDestination(icon: Icon(Icons.pool), label: 'Aquatic'),
-            NavigationDestination(
-              icon: Icon(Icons.psychology_outlined),
-              label: 'AI',
-            ),
-            NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              label: 'Settings',
+        bottom: false,
+        child: Column(
+          children: [
+            header,
+            Expanded(
+              child: SingleChildScrollView(
+                key: ValueKey(_tab),
+                child: body,
+              ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: BottomBar(selected: _tab, onSelected: _open),
     );
   }
 }

@@ -87,11 +87,8 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
   if (payload is! Map<String, dynamic>) {
     throw const FormatException('Expected a JSON object');
   }
-  final mode = payload['mode'];
-  if (mode != 'LAND' && mode != 'AQUATIC' && mode != 'AQUA') {
-    throw const FormatException('mode must be LAND or AQUATIC');
-  }
-
+  // Fields this app no longer uses, such as `mode`, are ignored so that
+  // existing firmware keeps working.
   var readings = 0;
   double? reading(
     String key,
@@ -113,8 +110,6 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
   final heartRate = reading('heartRate', 0, 300, allowPlaceholder: true);
   final spo2 = reading('spo2', 0, 100, allowPlaceholder: true);
   final battery = reading('battery', 0, 100, allowPlaceholder: true);
-  final depth = reading('depth', 0, 1000, allowPlaceholder: true);
-  final submersion = reading('submersion', 0, 86400);
   final gx = reading('gyroX', -4000, 4000);
   final gy = reading('gyroY', -4000, 4000);
   final gz = reading('gyroZ', -4000, 4000);
@@ -124,7 +119,12 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
 
   final risk = RiskLevel.fromWire(payload['riskLevel']);
   final activity = _activityLabel(payload['activity']);
-  if (readings == 0 && risk == RiskLevel.unknown && activity == null) {
+  final rawFall = payload['fallDetected'];
+  final fallDetected = rawFall is bool ? rawFall : null;
+  if (readings == 0 &&
+      risk == RiskLevel.unknown &&
+      activity == null &&
+      fallDetected == null) {
     throw const FormatException('No telemetry fields present');
   }
 
@@ -142,12 +142,10 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
 
   return Telemetry(
     timestamp: receivedAt ?? DateTime.now(),
-    aquatic: mode != 'LAND',
     heartRate: heartRate?.round(),
     spo2: spo2?.round(),
     battery: battery?.round(),
-    depth: depth,
-    submersion: submersion?.round(),
+    fallDetected: fallDetected,
     motion: MotionSample(
       gyro: gx != null && gy != null && gz != null ? Axes(gx, gy, gz) : null,
       accel: ax != null && ay != null && az != null ? Axes(ax, ay, az) : null,

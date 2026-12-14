@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/telemetry.dart';
 import '../../theme/app_theme.dart';
-import 'line_chart.dart';
 
 /// Current X/Y/Z angular velocity side by side.
 class GyroValues extends StatelessWidget {
@@ -24,58 +23,6 @@ class GyroValues extends StatelessWidget {
           Expanded(
             child: _AxisValue(label: label, color: color, value: value),
           ),
-      ],
-    );
-  }
-}
-
-/// Compact rolling three-line chart for the dashboard.
-class GyroPanel extends StatelessWidget {
-  const GyroPanel({
-    super.key,
-    required this.samples,
-    required this.current,
-    required this.chartHeight,
-    required this.window,
-  });
-
-  /// Recent samples, oldest first.
-  final List<Telemetry> samples;
-  final Axes? current;
-  final double chartHeight;
-  final int window;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final axes = [
-      ('X', palette.axisX, (Axes a) => a.x),
-      ('Y', palette.axisY, (Axes a) => a.y),
-      ('Z', palette.axisZ, (Axes a) => a.z),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GyroValues(current: current),
-        const SizedBox(height: 10),
-        LiveLineChart(
-          height: chartHeight,
-          window: window,
-          symmetric: true,
-          minSpan: 10,
-          semanticLabel:
-              'Angular velocity chart for the X, Y and Z axes in degrees per second',
-          times: [for (final sample in samples) sample.timestamp],
-          series: [
-            for (final (label, color, select) in axes)
-              ChartSeries(label, color, [
-                for (final sample in samples)
-                  sample.motion.gyro == null
-                      ? null
-                      : select(sample.motion.gyro!),
-              ]),
-          ],
-        ),
       ],
     );
   }

@@ -47,7 +47,7 @@ class _GyroscopeDetailScreenState extends State<GyroscopeDetailScreen> {
     header: (context, app) {
       final measured = app.monitor.history.latest(Metric.gyroX)?.time;
       return [
-        VitaCard(
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

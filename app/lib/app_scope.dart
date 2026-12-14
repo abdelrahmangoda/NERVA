@@ -8,20 +8,24 @@ import 'history/database_opener.dart';
 import 'history/history_repository.dart';
 import 'history/history_store.dart';
 import 'history/sembast_history_store.dart';
+import 'profile/profile_controller.dart';
+import 'profile/secure_store.dart';
 import 'settings/settings_controller.dart';
 import 'storage/app_storage.dart';
 import 'telemetry/telemetry_source.dart';
 
 /// Wires the layers together.
 class AppServices {
-  AppServices._(this.settings, this.monitor, this.emergency);
+  AppServices._(this.settings, this.profile, this.monitor, this.emergency);
 
   final SettingsController settings;
+  final ProfileController profile;
   final MonitorController monitor;
   final EmergencyController emergency;
 
   static Future<AppServices> create({
     KeyValueStore? store,
+    KeyValueStore? profileStore,
     HistoryStore? historyStore,
     TelemetrySource Function(Uri endpoint)? deviceSourceFactory,
     EmergencyNotifier notifier = const UnconfiguredNotifier(),
@@ -29,6 +33,8 @@ class AppServices {
     final storage = AppStorage(store ?? PreferencesStore());
     final settings = SettingsController(storage);
     await settings.load();
+    final profile = ProfileController(profileStore ?? SecureStore());
+    await profile.load();
     final emergency = EmergencyController(storage: storage, notifier: notifier);
     await emergency.load();
     final database = historyStore ?? await _openHistoryStore();
@@ -41,11 +47,12 @@ class AppServices {
       storage: storage,
       history: history,
       deviceSourceFactory: deviceSourceFactory,
+      canConnect: () => profile.isComplete,
       onSample: emergency.observe,
       onSourceChanged: emergency.onSourceReset,
     );
     await monitor.load();
-    return AppServices._(settings, monitor, emergency);
+    return AppServices._(settings, profile, monitor, emergency);
   }
 
   /// Null when the device cannot store history; monitoring still works.
@@ -65,6 +72,7 @@ class AppServices {
     monitor.dispose();
     emergency.dispose();
     settings.dispose();
+    profile.dispose();
   }
 }
 

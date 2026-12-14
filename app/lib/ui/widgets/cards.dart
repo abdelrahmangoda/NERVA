@@ -6,8 +6,8 @@ import 'severity.dart';
 /// Vertical space between stacked cards.
 const Widget kGap = SizedBox(height: 12);
 
-class VitaCard extends StatelessWidget {
-  const VitaCard({
+class AppCard extends StatelessWidget {
+  const AppCard({
     super.key,
     required this.child,
     this.onTap,
@@ -45,7 +45,7 @@ class NoticeCard extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => VitaCard(
+  Widget build(BuildContext context) => AppCard(
     child: Row(
       children: [
         Icon(Severity.info.icon, color: context.palette.info),
@@ -54,83 +54,6 @@ class NoticeCard extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// A tappable dashboard reading. A null [value] is shown as unavailable.
-class MetricCard extends StatelessWidget {
-  const MetricCard({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.icon,
-    required this.color,
-    this.onTap,
-    this.trend,
-  });
-
-  final String label;
-  final String? value;
-  final String unit;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  /// A small graph under the value.
-  final Widget? trend;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = context.palette.muted;
-    return VitaCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: color),
-              const Spacer(),
-              if (onTap != null)
-                Icon(Icons.chevron_right, color: muted, size: 20),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: muted),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 40,
-            width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value ?? '—',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  color: value == null ? muted : color,
-                ),
-              ),
-            ),
-          ),
-          Text(
-            unit,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: muted, fontSize: 12),
-          ),
-          if (trend != null) ...[const SizedBox(height: 6), trend!],
-        ],
-      ),
-    );
-  }
 }
 
 /// Equal-width columns that adapt to the available width.
@@ -266,7 +189,7 @@ class NavTile extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => VitaCard(
+  Widget build(BuildContext context) => AppCard(
     onTap: onTap,
     child: Row(
       children: [

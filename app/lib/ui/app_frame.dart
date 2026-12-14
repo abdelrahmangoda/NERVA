@@ -76,7 +76,7 @@ class AppFrame extends StatelessWidget {
                                     onView: () {
                                       app.emergency.review(event);
                                       navigatorKey.currentState?.push(
-                                        vitaRoute(
+                                        appRoute(
                                           EventDetailScreen(eventId: event.id),
                                         ),
                                       );

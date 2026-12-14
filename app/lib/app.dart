@@ -7,16 +7,16 @@ import 'theme/app_theme.dart';
 import 'ui/app_frame.dart';
 import 'ui/home_shell.dart';
 
-class VitaSenseApp extends StatefulWidget {
-  const VitaSenseApp({super.key, required this.services});
+class PrediVitApp extends StatefulWidget {
+  const PrediVitApp({super.key, required this.services});
 
   final AppServices services;
 
   @override
-  State<VitaSenseApp> createState() => _VitaSenseAppState();
+  State<PrediVitApp> createState() => _PrediVitAppState();
 }
 
-class _VitaSenseAppState extends State<VitaSenseApp> {
+class _PrediVitAppState extends State<PrediVitApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
 
@@ -44,7 +44,7 @@ class _VitaSenseAppState extends State<VitaSenseApp> {
       child: ListenableBuilder(
         listenable: settings,
         builder: (context, _) => MaterialApp(
-          title: 'VitaSense',
+          title: 'PrediVit',
           debugShowCheckedModeBanner: false,
           navigatorKey: _navigatorKey,
           theme: AppTheme.light,

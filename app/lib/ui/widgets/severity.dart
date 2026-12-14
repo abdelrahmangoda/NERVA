@@ -24,7 +24,7 @@ enum Severity {
     RiskLevel.unknown => Severity.unknown,
   };
 
-  Color color(VitaPalette palette) => switch (this) {
+  Color color(AppPalette palette) => switch (this) {
     Severity.critical => palette.danger,
     Severity.warning => palette.warning,
     Severity.safe => palette.success,

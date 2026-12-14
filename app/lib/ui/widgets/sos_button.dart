@@ -5,7 +5,7 @@ import '../../models/safety_event.dart';
 import '../../theme/app_theme.dart';
 
 /// Solid emergency red with a darker pressed colour and no glow or tint.
-ButtonStyle emergencyButtonStyle(VitaPalette palette) =>
+ButtonStyle emergencyButtonStyle(AppPalette palette) =>
     FilledButton.styleFrom(
       foregroundColor: palette.onEmergency,
       shape: RoundedRectangleBorder(
@@ -56,9 +56,7 @@ class SosButton extends StatelessWidget {
       ),
     );
     if (accepted != true) return;
-    final event = await app.emergency.triggerSos(
-      aquatic: app.monitor.current?.aquatic ?? false,
-    );
+    final event = await app.emergency.triggerSos();
     messenger.showSnackBar(
       SnackBar(
         content: Text(

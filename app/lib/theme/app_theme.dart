@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
 /// Corner radius of cards and of buttons and other controls.
-const double kCardRadius = 20;
+const double kCardRadius = 18;
 const double kControlRadius = 14;
+
+/// The bundled typeface of the PrediVit design.
+const String kFontFamily = 'Figtree';
+
+/// The two brand colours of Day mode.
+const Color kBurgundy = Color(0xFF790B13);
+const Color kIvory = Color(0xFFFFF0DC);
 
 /// Every app-specific colour. Screens read these through `context.palette`.
 @immutable
-class VitaPalette extends ThemeExtension<VitaPalette> {
-  const VitaPalette({
+class AppPalette extends ThemeExtension<AppPalette> {
+  const AppPalette({
     required this.background,
     required this.card,
     required this.cardAlt,
@@ -37,9 +44,23 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
     required this.emergencyPressed,
     required this.onEmergency,
     required this.shadow,
+    required this.hero,
+    required this.heroEnd,
+    required this.onHero,
+    required this.onHeroMuted,
+    required this.heroAccent,
+    required this.brand,
+    required this.brandAlt,
+    required this.nav,
+    required this.onNav,
+    required this.navSelected,
+    required this.onNavSelected,
+    required this.chip,
+    required this.onChip,
+    required this.surfaceLine,
   });
 
-  static const night = VitaPalette(
+  static const night = AppPalette(
     background: Color(0xFF000000),
     card: Color(0xFF141416),
     cardAlt: Color(0xFF1C1C20),
@@ -47,17 +68,17 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
     border: Color(0xFF2B2B30),
     text: Color(0xFFF5F5F7),
     muted: Color(0xFFA1A1AA),
-    accent: Color(0xFFC4B5FD),
+    accent: Color(0xFF6EE7B7),
     accentAlt: Color(0xFF67D5E8),
-    onAccent: Color(0xFF1E1533),
-    selected: Color(0xFF2A2542),
-    heartRate: Color(0xFFC4B5FD),
+    onAccent: Color(0xFF04231A),
+    selected: Color(0xFF12352A),
+    heartRate: Color(0xFF6EE7B7),
     spo2: Color(0xFF67D5E8),
     activity: Color(0xFF6EE7B7),
     battery: Color(0xFFFDE68A),
-    gyro: Color(0xFFC4B5FD),
-    axisX: Color(0xFF67D5E8),
-    axisY: Color(0xFFC4B5FD),
+    gyro: Color(0xFF6EE7B7),
+    axisX: Color(0xFF6EE7B7),
+    axisY: Color(0xFF67D5E8),
     axisZ: Color(0xFFFBBF24),
     danger: Color(0xFFFF5252),
     warning: Color(0xFFFBBF24),
@@ -69,28 +90,43 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
     emergencyPressed: Color(0xFFB91C1C),
     onEmergency: Color(0xFFFFFFFF),
     shadow: Color(0x99000000),
+    hero: Color(0xFF141416),
+    heroEnd: Color(0xFF17191A),
+    onHero: Color(0xFFF5F5F7),
+    onHeroMuted: Color(0xFFA1A1AA),
+    heroAccent: Color(0xFF6EE7B7),
+    brand: Color(0xFF6EE7B7),
+    brandAlt: Color(0xFFFFFFFF),
+    nav: Color(0xFF141416),
+    onNav: Color(0xFFA1A1AA),
+    navSelected: Color(0xFF12352A),
+    onNavSelected: Color(0xFF6EE7B7),
+    chip: Color(0xFF12352A),
+    onChip: Color(0xFF6EE7B7),
+    surfaceLine: Color(0xFF232327),
   );
 
-  static const day = VitaPalette(
-    background: Color(0xFFF7FAF8),
-    card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFEAF5EF),
-    floating: Color(0xFFFFFFFF),
-    border: Color(0xFFDCE7E1),
-    text: Color(0xFF14251E),
-    muted: Color(0xFF64766D),
-    accent: Color(0xFF047857),
-    accentAlt: Color(0xFF0891B2),
-    onAccent: Color(0xFFFFFFFF),
-    selected: Color(0xFFD6F0E3),
-    heartRate: Color(0xFF7C3AED),
-    spo2: Color(0xFF0E7490),
-    activity: Color(0xFF047857),
-    battery: Color(0xFFA16207),
-    gyro: Color(0xFF7C3AED),
-    axisX: Color(0xFF0891B2),
-    axisY: Color(0xFF7C3AED),
-    axisZ: Color(0xFFB45309),
+  /// Deep crimson burgundy on warm ivory cream.
+  static const day = AppPalette(
+    background: kIvory,
+    card: Color(0xFFFFEEDA),
+    cardAlt: Color(0xFFFBE3C9),
+    floating: Color(0xFFFFFBF5),
+    border: Color(0xFFF1D9BF),
+    text: Color(0xFF4A0A0F),
+    muted: Color(0xFF75483F),
+    accent: kBurgundy,
+    accentAlt: Color(0xFFB0744F),
+    onAccent: kIvory,
+    selected: Color(0xFFF8D9BC),
+    heartRate: kBurgundy,
+    spo2: Color(0xFF9B2C3A),
+    activity: Color(0xFF7A3B22),
+    battery: Color(0xFF8A5300),
+    gyro: kBurgundy,
+    axisX: kBurgundy,
+    axisY: Color(0xFFA86B45),
+    axisZ: Color(0xFFC4505F),
     danger: Color(0xFFDC2626),
     warning: Color(0xFFB45309),
     success: Color(0xFF047857),
@@ -100,7 +136,21 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
     emergencyFill: Color(0xFFDC2626),
     emergencyPressed: Color(0xFFB91C1C),
     onEmergency: Color(0xFFFFFFFF),
-    shadow: Color(0x1F14251E),
+    shadow: Color(0x24883B22),
+    hero: kBurgundy,
+    heroEnd: Color(0xFF7E0C18),
+    onHero: kIvory,
+    onHeroMuted: Color(0xFFF2D5BD),
+    heroAccent: kIvory,
+    brand: Color(0xFF6D0004),
+    brandAlt: Color(0xFFDEA880),
+    nav: Color(0xFF750610),
+    onNav: kIvory,
+    navSelected: kIvory,
+    onNavSelected: kBurgundy,
+    chip: Color(0xFFFBDDBD),
+    onChip: Color(0xFF6E1F18),
+    surfaceLine: Color(0xFFFFF8EE),
   );
 
   final Color background;
@@ -146,14 +196,38 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
   final Color onEmergency;
   final Color shadow;
 
-  @override
-  VitaPalette copyWith() => this;
+  /// The dashboard's status and trend cards.
+  final Color hero;
+  final Color heroEnd;
+  final Color onHero;
+  final Color onHeroMuted;
+  final Color heroAccent;
+
+  /// The two colours of the logo and wordmark.
+  final Color brand;
+  final Color brandAlt;
+
+  /// Bottom navigation bar.
+  final Color nav;
+  final Color onNav;
+  final Color navSelected;
+  final Color onNavSelected;
+
+  /// Small status labels on dashboard cards.
+  final Color chip;
+  final Color onChip;
+
+  /// The fine highlight around a light card.
+  final Color surfaceLine;
 
   @override
-  VitaPalette lerp(VitaPalette? other, double t) {
+  AppPalette copyWith() => this;
+
+  @override
+  AppPalette lerp(AppPalette? other, double t) {
     if (other == null) return this;
     Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
-    return VitaPalette(
+    return AppPalette(
       background: mix(background, other.background),
       card: mix(card, other.card),
       cardAlt: mix(cardAlt, other.cardAlt),
@@ -183,20 +257,34 @@ class VitaPalette extends ThemeExtension<VitaPalette> {
       emergencyPressed: mix(emergencyPressed, other.emergencyPressed),
       onEmergency: mix(onEmergency, other.onEmergency),
       shadow: mix(shadow, other.shadow),
+      hero: mix(hero, other.hero),
+      heroEnd: mix(heroEnd, other.heroEnd),
+      onHero: mix(onHero, other.onHero),
+      onHeroMuted: mix(onHeroMuted, other.onHeroMuted),
+      heroAccent: mix(heroAccent, other.heroAccent),
+      brand: mix(brand, other.brand),
+      brandAlt: mix(brandAlt, other.brandAlt),
+      nav: mix(nav, other.nav),
+      onNav: mix(onNav, other.onNav),
+      navSelected: mix(navSelected, other.navSelected),
+      onNavSelected: mix(onNavSelected, other.onNavSelected),
+      chip: mix(chip, other.chip),
+      onChip: mix(onChip, other.onChip),
+      surfaceLine: mix(surfaceLine, other.surfaceLine),
     );
   }
 }
 
-extension VitaThemeContext on BuildContext {
-  VitaPalette get palette => Theme.of(this).extension<VitaPalette>()!;
+extension AppThemeContext on BuildContext {
+  AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }
 
 /// Component styles for both modes.
 class AppTheme {
-  static final ThemeData light = _build(Brightness.light, VitaPalette.day);
-  static final ThemeData dark = _build(Brightness.dark, VitaPalette.night);
+  static final ThemeData light = _build(Brightness.light, AppPalette.day);
+  static final ThemeData dark = _build(Brightness.dark, AppPalette.night);
 
-  static ThemeData _build(Brightness brightness, VitaPalette palette) {
+  static ThemeData _build(Brightness brightness, AppPalette palette) {
     final scheme =
         ColorScheme.fromSeed(
           seedColor: palette.accent,
@@ -225,20 +313,24 @@ class AppTheme {
     );
     return ThemeData(
       useMaterial3: true,
+      fontFamily: kFontFamily,
+      // Glyphs missing from the brand font, such as arrows.
+      fontFamilyFallback: const ['Roboto'],
       colorScheme: scheme,
       scaffoldBackgroundColor: palette.background,
       dividerColor: palette.border,
       extensions: [palette],
       appBarTheme: AppBarTheme(
+        titleTextStyle: TextStyle(
+          fontFamily: kFontFamily,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: palette.text,
+        ),
         backgroundColor: palette.background,
         foregroundColor: palette.text,
         elevation: 0,
         scrolledUnderElevation: 0,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: palette.card,
-        indicatorColor: palette.selected,
-        elevation: 0,
       ),
       dividerTheme: DividerThemeData(color: palette.border),
       filledButtonTheme: FilledButtonThemeData(

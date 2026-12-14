@@ -1,11 +1,11 @@
 {
-    "name": "VitaSense",
-    "short_name": "VitaSense",
+    "name": "PrediVit",
+    "short_name": "PrediVit",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#000000",
     "theme_color": "#000000",
-    "description": "VitaSense health and safety monitoring",
+    "description": "PrediVit: Predict Early. Protect Life.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

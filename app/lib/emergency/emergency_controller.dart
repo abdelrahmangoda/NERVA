@@ -69,7 +69,10 @@ class EmergencyController extends ChangeNotifier {
   /// Records an event when the reported risk changes to an abnormal level. A
   /// short dropout does not repeat the same event.
   void observe(Telemetry sample, AiPrediction? prediction) {
-    final risk = prediction?.risk ?? RiskLevel.unknown;
+    final reported = prediction?.risk ?? RiskLevel.unknown;
+    final fell = sample.fallDetected == true;
+    // A fall flag is at least a warning, whatever the risk level says.
+    final risk = fell && !reported.isAbnormal ? RiskLevel.warning : reported;
     final previousAt = _lastRiskAt;
     final expired =
         previousAt == null ||
@@ -84,20 +87,20 @@ class EmergencyController extends ChangeNotifier {
     _record(
       SafetyEvent(
         id: _nextId(),
-        title: prediction?.activity ?? '${risk.wire} reported',
+        title: fell && !reported.isAbnormal
+            ? 'Fall detected'
+            : prediction?.activity ?? '${risk.wire} reported',
         risk: risk,
         time: sample.timestamp,
-        aquatic: sample.aquatic,
         simulated: sample.simulated,
         heartRate: sample.heartRate,
         spo2: sample.spo2,
         details:
-            'Risk level reported by ${sample.simulated ? 'the simulation' : 'the device'}. '
+            '${fell && !reported.isAbnormal ? 'Fall flag' : 'Risk level'} '
+            'reported by ${sample.simulated ? 'the simulation' : 'the device'}. '
             'Not a medical diagnosis.\n'
             'Heart rate: ${value(sample.heartRate, 'BPM')}\n'
-            'SpO₂: ${value(sample.spo2, '%')}\n'
-            'Depth: ${value(sample.depth?.toStringAsFixed(1), 'm')}\n'
-            'Submersion: ${value(sample.submersion, 's')}',
+            'SpO₂: ${value(sample.spo2, '%')}',
       ),
     );
   }
@@ -115,13 +118,12 @@ class EmergencyController extends ChangeNotifier {
 
   /// Records a manual SOS. A manual SOS is a real user action even while
   /// telemetry is simulated. Completes once delivery is resolved.
-  Future<SafetyEvent> triggerSos({required bool aquatic}) async {
+  Future<SafetyEvent> triggerSos() async {
     final event = SafetyEvent(
       id: _nextId(),
       title: 'Manual SOS',
       risk: RiskLevel.emergency,
       time: DateTime.now(),
-      aquatic: aquatic,
       manual: true,
       details: 'SOS triggered by the user on this phone.',
     );

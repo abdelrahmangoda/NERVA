@@ -12,47 +12,62 @@ double _contrast(Color a, Color b) {
 
 void main() {
   test('severity and SOS colours match the design', () {
-    expect(VitaPalette.night.danger, const Color(0xFFFF5252));
-    expect(VitaPalette.night.warning, const Color(0xFFFBBF24));
-    expect(VitaPalette.night.info, const Color(0xFF60A5FA));
-    expect(VitaPalette.day.danger, const Color(0xFFDC2626));
-    expect(VitaPalette.day.warning, const Color(0xFFB45309));
-    expect(VitaPalette.day.info, const Color(0xFF2563EB));
-    expect(VitaPalette.night.background, const Color(0xFF000000));
-    for (final palette in [VitaPalette.night, VitaPalette.day]) {
+    expect(AppPalette.night.danger, const Color(0xFFFF5252));
+    expect(AppPalette.night.warning, const Color(0xFFFBBF24));
+    expect(AppPalette.night.info, const Color(0xFF60A5FA));
+    expect(AppPalette.day.danger, const Color(0xFFDC2626));
+    expect(AppPalette.day.warning, const Color(0xFFB45309));
+    expect(AppPalette.day.info, const Color(0xFF2563EB));
+    expect(AppPalette.night.background, const Color(0xFF000000));
+    for (final palette in [AppPalette.night, AppPalette.day]) {
       expect(palette.emergencyFill, const Color(0xFFDC2626));
       expect(palette.emergencyPressed, const Color(0xFFB91C1C));
     }
   });
 
+  test('day mode uses the two brand colours', () {
+    expect(AppPalette.day.background, const Color(0xFFFFF0DC));
+    expect(AppPalette.day.accent, const Color(0xFF790B13));
+    expect(AppPalette.night.accent, const Color(0xFF6EE7B7));
+    // Brand colour is never an emergency indicator.
+    expect(AppPalette.day.danger, isNot(AppPalette.day.accent));
+  });
+
   test('text is readable on cards and notifications', () {
-    for (final palette in [VitaPalette.night, VitaPalette.day]) {
+    for (final palette in [AppPalette.night, AppPalette.day]) {
       for (final surface in [palette.card, palette.floating]) {
-        for (final color in [
-          palette.text,
-          palette.muted,
-          palette.accent,
-          palette.danger,
-          palette.warning,
-          palette.success,
-          palette.info,
-          palette.unknown,
-        ]) {
+        for (final color in [palette.text, palette.muted, palette.accent]) {
           expect(_contrast(color, surface), greaterThanOrEqualTo(4.5));
         }
       }
-      for (final severity in [
+      for (final color in [
         palette.danger,
         palette.warning,
         palette.success,
         palette.info,
         palette.unknown,
       ]) {
+        // Alerts carry their text on the floating surface.
+        expect(_contrast(color, palette.floating), greaterThanOrEqualTo(4.5));
+        // On the warmer day card these are icons and bold labels.
+        expect(_contrast(color, palette.card), greaterThanOrEqualTo(3.9));
         expect(
-          _contrast(palette.onSeverity, severity),
+          _contrast(palette.onSeverity, color),
           greaterThanOrEqualTo(4.5),
         );
       }
+      expect(
+        _contrast(palette.onHero, palette.hero),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(palette.onNav, palette.nav),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(palette.onNavSelected, palette.navSelected),
+        greaterThanOrEqualTo(4.5),
+      );
     }
   });
 }

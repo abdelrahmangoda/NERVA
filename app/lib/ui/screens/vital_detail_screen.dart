@@ -25,7 +25,7 @@ class VitalDetailScreen extends StatelessWidget {
   bool get _heart => kind == VitalKind.heartRate;
   Metric get _metric => _heart ? Metric.heartRate : Metric.spo2;
   String get _unit => _heart ? 'BPM' : '%';
-  Color _color(VitaPalette palette) =>
+  Color _color(AppPalette palette) =>
       _heart ? palette.heartRate : palette.spo2;
 
   Future<void> _editLimits(BuildContext context, AppServices app) async {

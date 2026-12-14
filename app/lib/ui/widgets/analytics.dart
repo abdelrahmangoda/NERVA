@@ -28,7 +28,7 @@ class AnalyticsData {
 
 /// Shared frame of the metric screens: current reading, range selector, period
 /// navigation, then the content for the chosen period.
-class AnalyticsScreen extends StatefulWidget {
+class AnalyticsScreen extends StatelessWidget {
   const AnalyticsScreen({
     super.key,
     required this.title,
@@ -50,38 +50,77 @@ class AnalyticsScreen extends StatefulWidget {
   final Duration liveWindow;
 
   @override
-  State<AnalyticsScreen> createState() => _AnalyticsScreenState();
+  Widget build(BuildContext context) => DetailScaffold(
+    title: title,
+    builder: (context, app) => [
+      AnalyticsView(
+        app: app,
+        header: header,
+        body: body,
+        initialRange: initialRange,
+        liveWindow: liveWindow,
+      ),
+    ],
+  );
 }
 
-class _AnalyticsScreenState extends State<AnalyticsScreen> {
+/// The range and period controls with their content, for use inside a page
+/// that already scrolls and rebuilds with new data.
+class AnalyticsView extends StatefulWidget {
+  const AnalyticsView({
+    super.key,
+    required this.app,
+    required this.header,
+    required this.body,
+    this.initialRange = HistoryRange.day,
+    this.liveWindow = const Duration(minutes: 5),
+  });
+
+  final AppServices app;
+  final List<Widget> Function(BuildContext context, AppServices app) header;
+  final List<Widget> Function(
+    BuildContext context,
+    AppServices app,
+    AnalyticsData data,
+  )
+  body;
+  final HistoryRange initialRange;
+  final Duration liveWindow;
+
+  @override
+  State<AnalyticsView> createState() => _AnalyticsViewState();
+}
+
+class _AnalyticsViewState extends State<AnalyticsView> {
   late HistoryRange _range = widget.initialRange;
 
   /// A date in the period being viewed; null follows the current one.
   DateTime? _anchor;
 
   @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: widget.title,
-    builder: (context, app) {
-      final history = app.monitor.history;
-      final now = DateTime.now();
-      final period = _range == HistoryRange.live
-          ? Period.live(now, widget.liveWindow)
-          : Period.containing(_range, _anchor ?? now);
-      final slots = buildSlots(history, period);
-      final data = AnalyticsData(
-        period,
-        slots,
-        totalOf(slots),
-        widget.liveWindow,
-      );
-      final earliest = history.earliest;
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final history = app.monitor.history;
+    final now = DateTime.now();
+    final period = _range == HistoryRange.live
+        ? Period.live(now, widget.liveWindow)
+        : Period.containing(_range, _anchor ?? now);
+    final slots = buildSlots(history, period);
+    final data = AnalyticsData(
+      period,
+      slots,
+      totalOf(slots),
+      widget.liveWindow,
+    );
+    final earliest = history.earliest;
 
-      void show(Period other) => setState(() {
-        _anchor = other.contains(DateTime.now()) ? null : other.start;
-      });
+    void show(Period other) => setState(() {
+      _anchor = other.contains(DateTime.now()) ? null : other.start;
+    });
 
-      return [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         ...widget.header(context, app),
         kGap,
         RangeSelector(
@@ -103,9 +142,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             onPrevious: earliest != null && earliest.isBefore(period.start)
                 ? () => show(period.previous)
                 : null,
-            onNext: period.end.isAfter(now)
-                ? null
-                : () => show(period.next),
+            onNext: period.end.isAfter(now) ? null : () => show(period.next),
           ),
         KeyedSubtree(
           // A new range or period starts without a selected point.
@@ -115,9 +152,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: widget.body(context, app, data),
           ),
         ),
-      ];
-    },
-  );
+      ],
+    );
+  }
 }
 
 class RangeSelector extends StatelessWidget {
@@ -246,7 +283,7 @@ class CurrentReading extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = context.palette.muted;
     final time = measuredAt;
-    return VitaCard(
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -294,7 +331,7 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: VitaCard(
+    child: AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [SectionTitle(title), ...children],
@@ -316,7 +353,7 @@ class StatGrid extends StatelessWidget {
       wideColumns: stats.length,
       children: [
         for (final (label, value) in stats)
-          VitaCard(
+          AppCard(
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

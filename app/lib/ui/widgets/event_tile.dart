@@ -24,7 +24,7 @@ class EventTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final severity = Severity.of(event.risk);
     final muted = context.palette.muted;
-    return VitaCard(
+    return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(14),
       child: Row(

@@ -19,12 +19,12 @@ class EventDetailScreen extends StatelessWidget {
       final event = app.emergency.byId(eventId);
       if (event == null) {
         return const [
-          VitaCard(child: Text('This event is no longer available.')),
+          AppCard(child: Text('This event is no longer available.')),
         ];
       }
       final severity = Severity.of(event.risk);
       return [
-        VitaCard(
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -56,8 +56,7 @@ class EventDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                '${dateTimeLabel(event.time)} • '
-                '${event.aquatic ? 'Aquatic' : 'Land'}'
+                '${dateTimeLabel(event.time)}'
                 '${event.simulated ? ' • SIMULATED' : ''}',
                 style: TextStyle(color: context.palette.muted),
               ),

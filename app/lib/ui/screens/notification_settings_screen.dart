@@ -28,16 +28,10 @@ class _NotificationSettingsScreenState
 
   String _message(SafetyEvent? event) {
     final name = _recipient.text.trim();
-    final mode = event == null
-        ? '<mode>'
-        : event.aquatic
-        ? 'Aquatic'
-        : 'Land';
-    return 'VitaSense safety alert\n'
+    return 'PrediVit safety alert\n'
         'To: ${name.isEmpty ? '<recipient>' : name}\n'
         'Event: ${event?.title ?? '<event>'}\n'
         'Risk: ${event?.risk.wire ?? '<risk level>'}\n'
-        'Mode: $mode\n'
         'Time: ${event == null ? '<time>' : dateTimeLabel(event.time)}'
         '${event?.simulated == true ? '\nSIMULATED EVENT' : ''}';
   }
@@ -71,7 +65,7 @@ class _NotificationSettingsScreenState
       final latest = events.isEmpty ? null : events.first;
       final message = _message(latest);
       return [
-        VitaCard(
+        AppCard(
           child: InfoRow(
             icon: Icons.info_outline,
             color: palette.warning,
@@ -82,7 +76,7 @@ class _NotificationSettingsScreenState
           ),
         ),
         kGap,
-        VitaCard(
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -119,7 +113,7 @@ class _NotificationSettingsScreenState
         ),
         if (settings.messagePreview) ...[
           kGap,
-          VitaCard(
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

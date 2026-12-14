@@ -3,6 +3,8 @@
 /// A `null` value always means "not reported". Never substitute a default.
 library;
 
+import 'dart:math' as math;
+
 /// One three-axis reading.
 class Axes {
   const Axes(this.x, this.y, this.z);
@@ -10,6 +12,8 @@ class Axes {
   final double x;
   final double y;
   final double z;
+
+  double get magnitude => math.sqrt(x * x + y * y + z * z);
 
   List<double> toJson() => [x, y, z];
 
@@ -60,13 +64,11 @@ enum TelemetryOrigin { device, simulation }
 class Telemetry {
   const Telemetry({
     required this.timestamp,
-    required this.aquatic,
     this.origin = TelemetryOrigin.device,
     this.heartRate,
     this.spo2,
     this.battery,
-    this.depth,
-    this.submersion,
+    this.fallDetected,
     this.motion = const MotionSample(),
     this.activity,
     this.risk = RiskLevel.unknown,
@@ -76,13 +78,14 @@ class Telemetry {
 
   /// Time the app received the sample.
   final DateTime timestamp;
-  final bool aquatic;
   final TelemetryOrigin origin;
   final int? heartRate;
   final int? spo2;
   final int? battery;
-  final double? depth;
-  final int? submersion;
+
+  /// The wearable's own fall flag. Null when it does not report one, which is
+  /// not the same as "no fall".
+  final bool? fallDetected;
   final MotionSample motion;
 
   /// Prediction fields, exactly as reported by the source.
@@ -95,12 +98,10 @@ class Telemetry {
 
   Map<String, dynamic> toJson() => {
     't': timestamp.millisecondsSinceEpoch,
-    'aq': aquatic,
     'hr': ?heartRate,
     'spo2': ?spo2,
     'bat': ?battery,
-    'depth': ?depth,
-    'sub': ?submersion,
+    'fall': ?fallDetected,
     'gyro': ?motion.gyro?.toJson(),
     'accel': ?motion.accel?.toJson(),
     'act': ?activity,
@@ -114,8 +115,7 @@ class Telemetry {
     if (json is! Map) return null;
     final Map<Object?, Object?> map = json;
     final time = map['t'];
-    final aquatic = map['aq'];
-    if (time is! int || aquatic is! bool) return null;
+    if (time is! int) return null;
     T? read<T>(String key) {
       final value = map[key];
       return value is T ? value : null;
@@ -123,12 +123,10 @@ class Telemetry {
 
     return Telemetry(
       timestamp: DateTime.fromMillisecondsSinceEpoch(time),
-      aquatic: aquatic,
       heartRate: read<num>('hr')?.round(),
       spo2: read<num>('spo2')?.round(),
       battery: read<num>('bat')?.round(),
-      depth: read<num>('depth')?.toDouble(),
-      submersion: read<num>('sub')?.round(),
+      fallDetected: read<bool>('fall'),
       motion: MotionSample(
         gyro: Axes.fromJson(map['gyro']),
         accel: Axes.fromJson(map['accel']),

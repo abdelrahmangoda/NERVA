@@ -32,6 +32,7 @@ void main() {
   test('complete telemetry, including accelerometer, is kept', () {
     final frame = parseTelemetry(<String, dynamic>{
       'mode': 'AQUATIC',
+      'fallDetected': true,
       'heartRate': 118,
       'spo2': 96,
       'gyroX': 1.2,
@@ -44,9 +45,11 @@ void main() {
       'submersion': 18,
       'battery': 80,
       'riskLevel': 'WARNING',
-      'activity': 'Swimming',
+      'activity': 'Walking',
     });
-    expect(frame.aquatic, isTrue);
+    // Retired fields from older firmware are ignored, not rejected.
+    expect(frame.fallDetected, isTrue);
+    expect(frame.toJson().keys, isNot(contains('depth')));
     expect(frame.motion.gyro?.y, -0.8);
     expect(frame.motion.accel?.z, 9.8);
     expect(frame.risk, RiskLevel.warning);
@@ -68,7 +71,7 @@ void main() {
     });
     expect(frame.heartRate, isNull);
     expect(frame.spo2, isNull);
-    expect(frame.depth, isNull);
+    expect(frame.fallDetected, isNull);
     expect(frame.battery, isNull);
     expect(frame.activity, 'Walking');
     expect(frame.modelConfidence, 0.93);
@@ -89,11 +92,25 @@ void main() {
       <String, dynamic>{'mode': 'LAND', 'spo2': 123},
       <String, dynamic>{'mode': 'LAND', 'heartRate': -2},
       <String, dynamic>{'mode': 'LAND', 'heartRate': '78'},
-      <String, dynamic>{'mode': 'OTHER', 'heartRate': 78},
       [1, 2, 3],
     ]) {
       expect(() => parseTelemetry(payload), throwsFormatException);
     }
+  });
+
+  test('the mode field is optional and the fall flag is strict', () {
+    expect(parseTelemetry(<String, dynamic>{'heartRate': 78}).heartRate, 78);
+    expect(
+      parseTelemetry(<String, dynamic>{'fallDetected': false}).fallDetected,
+      isFalse,
+    );
+    expect(
+      parseTelemetry(<String, dynamic>{
+        'heartRate': 78,
+        'fallDetected': 'yes',
+      }).fallDetected,
+      isNull,
+    );
   });
 
   test('stored samples survive a round trip without inventing fields', () {

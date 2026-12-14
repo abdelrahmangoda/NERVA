@@ -5,9 +5,11 @@ import '../../history/history_repository.dart';
 import '../../theme/app_theme.dart';
 import '../navigation.dart';
 import '../widgets/cards.dart';
+import '../widgets/profile_tile.dart';
 import 'device_connection_screen.dart';
 import 'notification_settings_screen.dart';
 import 'previews_screens.dart';
+import 'profile_screen.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -71,7 +73,7 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([app.monitor, app.settings]),
+      listenable: Listenable.merge([app.monitor, app.settings, app.profile]),
       builder: (context, _) {
         final palette = context.palette;
         final settings = app.settings;
@@ -80,6 +82,11 @@ class SettingsPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const PageHeading(title: 'Settings'),
+            ProfileTile(
+              profile: app.profile.profile,
+              onOpen: () => openScreen(context, const ProfileScreen()),
+            ),
+            kGap,
             NavTile(
               key: const Key('open-device-connection'),
               icon: Icons.watch_outlined,
@@ -88,7 +95,7 @@ class SettingsPage extends StatelessWidget {
               onTap: () => openScreen(context, const DeviceConnectionScreen()),
             ),
             kGap,
-            VitaCard(
+            AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -112,7 +119,7 @@ class SettingsPage extends StatelessWidget {
                   openScreen(context, const NotificationSettingsScreen()),
             ),
             const SectionTitle('Testing'),
-            VitaCard(
+            AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: SwitchListTile(
                 key: const Key('simulation-switch'),
@@ -128,7 +135,7 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             const SectionTitle('Data and integrations'),
-            VitaCard(
+            AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -180,7 +187,7 @@ class SettingsPage extends StatelessWidget {
               onTap: () => _clearReadings(context, app),
             ),
             kGap,
-            const VitaCard(
+            const AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -203,13 +210,6 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             const SectionTitle('Role previews'),
-            NavTile(
-              icon: Icons.pool,
-              title: 'Lifeguard view',
-              subtitle: 'Open events on this phone',
-              onTap: () => openScreen(context, const LifeguardPreviewScreen()),
-            ),
-            kGap,
             NavTile(
               icon: Icons.admin_panel_settings_outlined,
               title: 'Admin view',

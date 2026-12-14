@@ -4,6 +4,7 @@ import '../../history/history_period.dart';
 import '../../history/history_repository.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
+import '../widgets/activity_timeline.dart';
 import '../widgets/analytics.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/cards.dart';
@@ -31,7 +32,7 @@ class ActivityDetailScreen extends StatelessWidget {
       final history = app.monitor.history;
       final period = data.period;
       final segments = history.segments(period.start, period.end);
-      final totals = _totals(segments);
+      final totals = totalsByActivity(segments);
       final recorded = totals.values.fold(Duration.zero, (a, b) => a + b);
       final showTimeline =
           period.range == HistoryRange.live || period.range == HistoryRange.day;
@@ -74,7 +75,7 @@ class ActivityDetailScreen extends StatelessWidget {
           SectionCard(
             title: 'Timeline',
             children: [
-              _Timeline(period: period, segments: segments),
+              ActivityTimeline(period: period, segments: segments),
               const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -131,18 +132,6 @@ class ActivityDetailScreen extends StatelessWidget {
     },
   );
 
-  /// Time per activity, longest first.
-  static Map<String, Duration> _totals(List<ActivitySegment> segments) {
-    final totals = <String, Duration>{};
-    for (final segment in segments) {
-      totals[segment.activity] =
-          (totals[segment.activity] ?? Duration.zero) + segment.duration;
-    }
-    final sorted = totals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return Map.fromEntries(sorted);
-  }
-
   List<BarGroup> _groups(
     BuildContext context,
     HistoryRepository history,
@@ -175,7 +164,7 @@ class ActivityDetailScreen extends StatelessWidget {
             _ => '${weekdayLabel(edges[i])} ${shortDate(edges[i])}',
           },
           [
-            for (final entry in _totals(
+            for (final entry in totalsByActivity(
               history.segments(edges[i], edges[i + 1]),
             ).entries)
               BarPart(
@@ -196,8 +185,8 @@ class ActivityDetailScreen extends StatelessWidget {
     List<Widget> compare(String current, String previous, HistoryRange range) {
       final period = Period.containing(range, now);
       final before = period.previous;
-      final a = _totals(history.segments(period.start, period.end));
-      final b = _totals(history.segments(before.start, before.end));
+      final a = totalsByActivity(history.segments(period.start, period.end));
+      final b = totalsByActivity(history.segments(before.start, before.end));
       final names = {...a.keys, ...b.keys};
       return [
         const SizedBox(height: 8),
@@ -227,60 +216,4 @@ class ActivityDetailScreen extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Coloured blocks showing when each activity happened.
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.period, required this.segments});
-
-  final Period period;
-  final List<ActivitySegment> segments;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Activity timeline',
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: CustomPaint(
-        size: const Size(double.infinity, 26),
-        painter: _TimelinePainter(
-          period,
-          [
-            for (final segment in segments)
-              (segment, activityColor(context, segment.activity)),
-          ],
-          context.palette.cardAlt,
-        ),
-      ),
-    ),
-  );
-}
-
-class _TimelinePainter extends CustomPainter {
-  _TimelinePainter(this.period, this.blocks, this.background);
-
-  final Period period;
-  final List<(ActivitySegment, Color)> blocks;
-  final Color background;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = background);
-    final span = period.end.difference(period.start).inMilliseconds;
-    if (span <= 0) return;
-    double xOf(DateTime time) =>
-        time.difference(period.start).inMilliseconds / span * size.width;
-    for (final (segment, color) in blocks) {
-      final left = xOf(segment.start);
-      final right = xOf(segment.end);
-      // Very short periods stay visible.
-      canvas.drawRect(
-        Rect.fromLTRB(left, 0, right < left + 1.5 ? left + 1.5 : right, 26),
-        Paint()..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TimelinePainter oldDelegate) => true;
 }

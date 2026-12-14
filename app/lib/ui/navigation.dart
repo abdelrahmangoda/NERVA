@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Short fade-and-slide transition used for every detail screen.
-Route<void> vitaRoute(Widget screen) => PageRouteBuilder<void>(
+Route<void> appRoute(Widget screen) => PageRouteBuilder<void>(
   transitionDuration: const Duration(milliseconds: 260),
   reverseTransitionDuration: const Duration(milliseconds: 220),
   pageBuilder: (context, animation, secondaryAnimation) => screen,
@@ -20,5 +20,5 @@ Route<void> vitaRoute(Widget screen) => PageRouteBuilder<void>(
 );
 
 void openScreen(BuildContext context, Widget screen) {
-  Navigator.of(context).push(vitaRoute(screen));
+  Navigator.of(context).push(appRoute(screen));
 }

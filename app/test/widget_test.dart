@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vitasense/app.dart';
@@ -6,6 +8,8 @@ import 'package:vitasense/history/history_store.dart';
 import 'package:vitasense/models/ai_prediction.dart';
 import 'package:vitasense/models/safety_event.dart';
 import 'package:vitasense/models/telemetry.dart';
+import 'package:vitasense/profile/profile_controller.dart';
+import 'package:vitasense/profile/user_profile.dart';
 import 'package:vitasense/storage/app_storage.dart';
 import 'package:vitasense/ui/widgets/trend_chart.dart';
 
@@ -17,16 +21,25 @@ Future<AppServices> pumpApp(
   WidgetTester tester, {
   List<Object>? readings,
   Size size = const Size(420, 900),
+  UserProfile? profile,
+  bool emptyProfile = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final profileStore = MemoryStore();
+  if (!emptyProfile) {
+    profileStore.values[kProfileKey] = jsonEncode(
+      (profile ?? completeProfile()).toJson(),
+    );
+  }
   final services = await AppServices.create(
     store: MemoryStore(),
+    profileStore: profileStore,
     historyStore: MemoryHistoryStore(),
     deviceSourceFactory: (_) => FakeSource(readings ?? [sample()]),
   );
-  await tester.pumpWidget(VitaSenseApp(services: services));
+  await tester.pumpWidget(PrediVitApp(services: services));
   await tester.pumpAndSettle();
   return services;
 }
@@ -44,34 +57,34 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> openTab(WidgetTester tester, String label) async {
-  await tester.tap(find.widgetWithText(NavigationDestination, label));
+  await tester.tap(find.byKey(Key('nav-${label.toLowerCase()}')));
   await tester.pumpAndSettle();
 }
 
 const _ranges = ['day', 'week', 'month', 'year', 'live'];
 
-Finder get _connectionWords =>
-    find.textContaining(RegExp('connect|no response', caseSensitive: false));
-
 const _cards = {
   'card-heart-rate': 'Heart rate',
   'card-spo2': 'Blood oxygen (SpO₂)',
   'card-activity': 'Activity',
-  'card-battery': 'Battery',
   'card-gyroscope': 'Gyroscope',
 };
 
 void main() {
-  testWidgets('dashboard without a device shows placeholders only', (
-    tester,
-  ) async {
+  setUpAll(loadAppFont);
+
+  testWidgets('dashboard without a device claims nothing', (tester) async {
     final services = await pumpApp(tester);
-    expect(find.text('—'), findsWidgets);
-    expect(find.text('78'), findsNothing);
-    expect(_connectionWords, findsNothing);
-    expect(find.text('Unavailable'), findsNothing);
+    expect(find.textContaining('—'), findsWidgets);
+    expect(find.text('Disconnected'), findsOneWidget);
+    expect(find.textContaining('Connected'), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('health-title'))).data,
+      'Unavailable',
+    );
+    expect(find.text('Normal'), findsNothing);
+    expect(find.text('No Fall'), findsNothing);
     expect(find.text(_simulationLabel), findsNothing);
-    expect(find.textContaining('DEMO'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(services.monitor.simulating, isFalse);
   });
@@ -85,9 +98,97 @@ void main() {
     );
     await connect(tester, services);
     expect(services.monitor.error, isNotNull);
-    expect(_connectionWords, findsNothing);
     expect(find.textContaining('Invalid'), findsNothing);
-    expect(find.text('—'), findsWidgets);
+    expect(find.text('Wi-Fi Connected'), findsNothing);
+    expect(find.textContaining('—'), findsWidgets);
+  });
+
+  testWidgets('live readings fill the health and fall cards', (tester) async {
+    final services = await pumpApp(
+      tester,
+      readings: [sample(fallDetected: false)],
+    );
+    await connect(tester, services);
+    expect(find.text('Wi-Fi Connected'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('health-title'))).data,
+      'Normal',
+    );
+    expect(find.text('No Fall'), findsOneWidget);
+  });
+
+  testWidgets('dashboard cards and navigation keep the approved order', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    Offset at(String key) => tester.getTopLeft(find.byKey(Key(key)));
+    expect(at('card-health').dy, lessThan(at('card-heart-rate').dy));
+    expect(at('card-heart-rate').dx, lessThan(at('card-spo2').dx));
+    expect(at('card-heart-rate').dy, lessThan(at('card-activity').dy));
+    expect(at('card-activity').dx, lessThan(at('card-fall').dx));
+    expect(at('card-activity').dy, lessThan(at('card-trends').dy));
+    expect(at('card-trends').dy, lessThan(at('card-gyroscope').dy));
+    expect(at('card-gyroscope').dx, lessThan(at('card-alerts').dx));
+
+    final tabs = [
+      for (final name in ['home', 'movement', 'ai', 'history', 'settings'])
+        at('nav-$name').dx,
+    ];
+    expect(tabs, [...tabs]..sort());
+    expect(find.textContaining('Aquatic'), findsNothing);
+  });
+
+  testWidgets('connecting requires a complete profile', (tester) async {
+    final services = await pumpApp(tester, emptyProfile: true);
+    await openTab(tester, 'Settings');
+    expect(find.text('Incomplete • 0%'), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('open-device-connection')));
+    expect(find.byKey(const Key('profile-required')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('endpoint-field')),
+      '192.168.4.1',
+    );
+    await tapVisible(tester, find.text('Connect'));
+    expect(services.monitor.current, isNull);
+    await tester.tap(find.byKey(const Key('complete-profile-dialog')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Personal Profile'), findsOneWidget);
+  });
+
+  testWidgets('SOS works without a profile', (tester) async {
+    final services = await pumpApp(tester, emptyProfile: true);
+    await tapVisible(tester, find.text('Emergency SOS'));
+    await tester.tap(find.text('Trigger SOS'));
+    await tester.pumpAndSettle();
+    expect(services.emergency.events(simulating: false), hasLength(1));
+  });
+
+  testWidgets('the profile form saves, shows BMI and excludes "None"', (
+    tester,
+  ) async {
+    final services = await pumpApp(tester, emptyProfile: true);
+    await openTab(tester, 'Settings');
+    await tapVisible(tester, find.byKey(const Key('open-profile')));
+
+    await tester.enterText(
+      find.byKey(const Key('profile-name')),
+      'Test Person',
+    );
+    await tester.ensureVisible(find.byKey(const Key('profile-height')));
+    await tester.enterText(find.byKey(const Key('profile-height')), '175');
+    await tester.enterText(find.byKey(const Key('profile-weight')), '70');
+    await tester.pumpAndSettle();
+    expect(find.text('BMI 22.9'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('condition-none')));
+    await tapVisible(tester, find.byKey(const Key('condition-asthma')));
+    await tapVisible(tester, find.byKey(const Key('profile-save')));
+
+    final saved = services.profile.profile;
+    expect(saved.conditions, {Condition.asthma});
+    expect(saved.heightCm, 175);
+    expect(saved.isComplete, isFalse);
   });
 
   testWidgets('every dashboard metric opens its detail screen', (tester) async {
@@ -175,9 +276,9 @@ void main() {
   testWidgets('the theme toggle switches between night and day', (tester) async {
     final services = await pumpApp(tester);
     Brightness brightness() =>
-        Theme.of(tester.element(find.byType(NavigationBar))).brightness;
+        Theme.of(tester.element(find.byKey(const Key('bottom-bar')))).brightness;
     expect(brightness(), Brightness.dark);
-    await tester.tap(find.byKey(const Key('theme-day')));
+    await tester.tap(find.byKey(const Key('theme-toggle')));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);
     expect(services.settings.night, isFalse);
@@ -246,7 +347,7 @@ void main() {
 
   testWidgets('an alert stays until the user acts on it', (tester) async {
     final services = await pumpApp(tester);
-    await services.emergency.triggerSos(aquatic: false);
+    await services.emergency.triggerSos();
     await tester.pumpAndSettle();
     await tester.pump(const Duration(hours: 1));
     await openTab(tester, 'Settings');
@@ -274,7 +375,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('event-banner')), findsNothing);
 
-    await services.emergency.triggerSos(aquatic: false);
+    await services.emergency.triggerSos();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('event-banner')), findsOneWidget);
   });
@@ -291,7 +392,7 @@ void main() {
         simulated: false,
       ),
     );
-    await services.emergency.triggerSos(aquatic: false);
+    await services.emergency.triggerSos();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('event-banner')), findsOneWidget);
     expect(find.text('+1 more alert'), findsOneWidget);
@@ -308,7 +409,7 @@ void main() {
   testWidgets('the alert fits narrow and wide screens', (tester) async {
     for (final size in const [Size(320, 568), Size(1600, 900)]) {
       final services = await pumpApp(tester, size: size);
-      await services.emergency.triggerSos(aquatic: false);
+      await services.emergency.triggerSos();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final width = tester.getSize(find.byKey(const Key('event-banner'))).width;
@@ -351,7 +452,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
-      for (final tab in ['Aquatic', 'AI', 'History', 'Settings']) {
+      for (final tab in ['Home', 'Movement', 'AI', 'History', 'Settings']) {
         await openTab(tester, tab);
         expect(tester.takeException(), isNull);
       }

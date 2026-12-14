@@ -7,7 +7,10 @@ import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../widgets/cards.dart';
 import '../widgets/connection_pill.dart';
+import '../navigation.dart';
 import '../widgets/detail_scaffold.dart';
+import 'battery_detail_screen.dart';
+import 'profile_screen.dart';
 
 /// The only place where the wearable connection is configured.
 class DeviceConnectionScreen extends StatefulWidget {
@@ -35,8 +38,38 @@ class _DeviceConnectionScreenState extends State<DeviceConnectionScreen> {
     super.dispose();
   }
 
+  Future<void> _askForProfile() async {
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Complete your profile'),
+        content: const Text(
+          'Before the app connects to a wearable, it needs your Personal '
+          'Profile. SOS, alerts and history stay available without it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            key: const Key('complete-profile-dialog'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Complete Profile'),
+          ),
+        ],
+      ),
+    );
+    if (open == true && mounted) openScreen(context, const ProfileScreen());
+  }
+
   void _connect(MonitorController monitor) {
     final error = monitor.connect(_address!.text);
+    if (error == kProfileRequired) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _askForProfile();
+      return;
+    }
     setState(() => _inputError = error);
     if (error == null) {
       _address!.text = monitor.endpoint;
@@ -57,14 +90,40 @@ class _DeviceConnectionScreenState extends State<DeviceConnectionScreen> {
         ('SpO₂', sample?.spo2 != null),
         ('Gyroscope', sample?.motion.gyro != null),
         ('Battery', sample?.battery != null),
-        ('Depth', sample?.depth != null),
-        ('Submersion', sample?.submersion != null),
+        ('Accelerometer', sample?.motion.accel != null),
+        ('Fall flag', sample?.fallDetected != null),
         ('Activity', sample?.activity != null),
         ('Risk level', (sample?.risk ?? RiskLevel.unknown) != RiskLevel.unknown),
         ('Model confidence', sample?.modelConfidence != null),
       ];
       return [
-        VitaCard(
+        if (!app.profile.isComplete) ...[
+          AppCard(
+            key: const Key('profile-required'),
+            tinted: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  kProfileRequired,
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton(
+                    key: const Key('complete-profile'),
+                    onPressed: () =>
+                        openScreen(context, const ProfileScreen()),
+                    child: const Text('Complete Profile'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          kGap,
+        ],
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -115,7 +174,7 @@ class _DeviceConnectionScreenState extends State<DeviceConnectionScreen> {
           ),
         ),
         kGap,
-        VitaCard(
+        AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -155,6 +214,24 @@ class _DeviceConnectionScreenState extends State<DeviceConnectionScreen> {
                 label: 'Device ID',
                 value: sample?.deviceId ?? 'Unavailable',
               ),
+              InkWell(
+                key: const Key('open-battery'),
+                onTap: () => openScreen(context, const BatteryDetailScreen()),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InfoRow(
+                        icon: Icons.battery_std,
+                        label: 'Wearable battery',
+                        value: sample?.battery == null
+                            ? 'Unavailable'
+                            : '${sample!.battery}%',
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: palette.muted),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
               const Text('Update interval'),
               const SizedBox(height: 6),
@@ -172,7 +249,7 @@ class _DeviceConnectionScreenState extends State<DeviceConnectionScreen> {
           ),
         ),
         const SectionTitle('Telemetry availability'),
-        VitaCard(
+        AppCard(
           child: Column(
             children: [
               for (final (label, present) in fields)

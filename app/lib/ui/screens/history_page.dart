@@ -96,7 +96,7 @@ class _HistoryPageState extends State<HistoryPage> {
               title: 'Event history',
               subtitle: 'Stored on this phone • latest 100 events',
             ),
-            VitaCard(
+            AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -135,7 +135,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ),
             kGap,
             if (filtered.isEmpty)
-              VitaCard(
+              AppCard(
                 child: Text(
                   events.isEmpty
                       ? 'No events recorded.'

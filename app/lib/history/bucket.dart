@@ -12,7 +12,13 @@ enum Metric {
   battery,
   gyroX,
   gyroY,
-  gyroZ;
+  gyroZ,
+
+  /// Rate of rotation regardless of direction, in degrees per second.
+  motion,
+  accelX,
+  accelY,
+  accelZ;
 
   num? of(Telemetry sample) => switch (this) {
     Metric.heartRate => sample.heartRate,
@@ -21,6 +27,10 @@ enum Metric {
     Metric.gyroX => sample.motion.gyro?.x,
     Metric.gyroY => sample.motion.gyro?.y,
     Metric.gyroZ => sample.motion.gyro?.z,
+    Metric.motion => sample.motion.gyro?.magnitude,
+    Metric.accelX => sample.motion.accel?.x,
+    Metric.accelY => sample.motion.accel?.y,
+    Metric.accelZ => sample.motion.accel?.z,
   };
 }
 

@@ -27,7 +27,6 @@ class SafetyEvent {
     required this.title,
     required this.risk,
     required this.time,
-    required this.aquatic,
     required this.details,
     this.heartRate,
     this.spo2,
@@ -42,7 +41,6 @@ class SafetyEvent {
   final String title;
   final RiskLevel risk;
   final DateTime time;
-  final bool aquatic;
   final String details;
 
   /// Readings at the moment of the event, when the device reported them.
@@ -62,7 +60,6 @@ class SafetyEvent {
     'title': title,
     'risk': risk.wire,
     'time': time.toIso8601String(),
-    'aquatic': aquatic,
     'details': details,
     'hr': ?heartRate,
     'spo2': ?spo2,
@@ -71,6 +68,15 @@ class SafetyEvent {
     'response': response.name,
     'delivery': delivery.name,
   };
+
+  /// Events saved by earlier versions list readings the app no longer has.
+  static String _withoutRetiredReadings(String details) => details
+      .split('\n')
+      .where(
+        (line) =>
+            !line.startsWith('Depth:') && !line.startsWith('Submersion:'),
+      )
+      .join('\n');
 
   static SafetyEvent? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -97,8 +103,7 @@ class SafetyEvent {
       title: title,
       risk: RiskLevel.fromWire(json['risk']),
       time: time,
-      aquatic: json['aquatic'] == true,
-      details: details,
+      details: _withoutRetiredReadings(details),
       heartRate: json['hr'] is int ? json['hr'] as int : null,
       spo2: json['spo2'] is int ? json['spo2'] as int : null,
       manual: json['manual'] == true,

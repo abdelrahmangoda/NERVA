@@ -22,6 +22,9 @@ enum MonitorMode { idle, device, simulation }
 
 enum ConnectionPhase { disconnected, connecting, connected, reconnecting }
 
+const String kProfileRequired =
+    'Complete your Personal Profile before connecting the wearable.';
+
 /// Owns the device connection and automatic polling, and records readings.
 class MonitorController extends ChangeNotifier {
   MonitorController({
@@ -31,10 +34,16 @@ class MonitorController extends ChangeNotifier {
     TelemetrySource Function(Uri endpoint)? deviceSourceFactory,
     this.onSample,
     this.onSourceChanged,
-  }) : _storage = storage,
+    bool Function()? canConnect,
+  }) : _canConnect = canConnect ?? (() => true),
+       _storage = storage,
        _deviceHistory = history ?? HistoryRepository(),
        _inference = inference,
        _deviceSourceFactory = deviceSourceFactory ?? Esp32TelemetrySource.new;
+
+  /// Whether a wearable may be connected. It only gates new connections, so
+  /// monitoring that is already running is never interrupted.
+  final bool Function() _canConnect;
 
   final AppStorage _storage;
   final InferenceEngine _inference;
@@ -69,7 +78,6 @@ class MonitorController extends ChangeNotifier {
   DateTime? _lastDeviceUpdate;
   String? _error;
   int _failures = 0;
-  bool _aquaticSimulation = false;
 
   MonitorMode get mode => _mode;
   ConnectionPhase get phase => _phase;
@@ -90,7 +98,6 @@ class MonitorController extends ChangeNotifier {
   DateTime? get lastDeviceUpdate => _lastDeviceUpdate;
   String? get error => _error;
   int get failures => _failures;
-  bool get aquaticSimulation => _aquaticSimulation;
 
   HistoryRepository get history =>
       simulating ? _simulationHistory : _deviceHistory;
@@ -107,12 +114,15 @@ class MonitorController extends ChangeNotifier {
     if (seconds is int && kPollSeconds.contains(seconds)) {
       _pollInterval = Duration(seconds: seconds);
     }
-    // Resume monitoring unless the user had disconnected.
+    // Resume monitoring unless the user had disconnected. connect() still
+    // requires a complete profile.
     if (saved['autoConnect'] == true) connect(_endpoint);
   }
 
-  /// Starts monitoring a device. Returns a message if [address] is not usable.
+  /// Starts monitoring a device. Returns a message if it cannot: the profile
+  /// is incomplete or [address] is not usable.
   String? connect(String address) {
+    if (!_canConnect()) return kProfileRequired;
     final Uri uri;
     try {
       uri = parseLocalEndpoint(address);
@@ -150,21 +160,10 @@ class MonitorController extends ChangeNotifier {
     if (enabled) {
       unawaited(flushHistory());
       _mode = MonitorMode.simulation;
-      _start(SimulationSource(aquatic: _aquaticSimulation));
+      _start(SimulationSource());
     } else {
       notifyListeners();
     }
-  }
-
-  void setAquaticSimulation(bool aquatic) {
-    if (_aquaticSimulation == aquatic) return;
-    _aquaticSimulation = aquatic;
-    final source = _source;
-    if (source is SimulationSource) {
-      source.aquatic = aquatic;
-      unawaited(pollNow());
-    }
-    notifyListeners();
   }
 
   void setPollInterval(Duration interval) {
