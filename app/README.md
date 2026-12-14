@@ -24,7 +24,7 @@ On web, stored data belongs to the page address **including the port**. Always u
 - The header shows the connection status. Controls and errors are in **Settings → Device Connection**. The address is saved and monitoring resumes on the next start unless you disconnected.
 - **Settings → Personal Profile** must be complete before the app connects to a wearable. BMI is calculated from height and weight; adult categories apply from age 20. SOS, alerts and history do not need a profile.
 - Tap a dashboard card for heart rate, SpO₂, gyroscope or activity analytics (battery is in Device Connection), with **Live, Day, Week, Month and Year** views. Tap or drag on a chart to read a point. Weeks start on Saturday (`kWeekStartDay`).
-- Warnings, emergencies and SOS appear as a floating alert that stays until **View** or **Dismiss**. There is no timeout. Emergencies are shown first, and others wait in a queue.
+- Warnings, emergencies and SOS appear as an alert floating over the page. It stays until **View**, or **Dismiss** and confirm. There is no timeout or swipe. Emergencies are shown first, and others wait in a queue. Dismissing keeps the History record and does not reset SOS. Its colours are in `lib/theme/alert_colors.dart`.
 - Colours are tokens in `lib/theme/app_theme.dart`. Severity levels (colour, icon and word) are in `lib/ui/widgets/severity.dart`.
 - Heart-rate and SpO₂ limits are set by the user and start empty. The app defines no medical thresholds.
 - **Settings → Testing → Simulation mode** generates labelled test data. It is off at every start, is kept in memory only and is never sent.

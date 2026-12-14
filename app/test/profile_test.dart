@@ -58,7 +58,8 @@ void main() {
 
   test('completion lists what is missing and notes stay optional', () {
     expect(UserProfile.empty.completion, 0);
-    expect(UserProfile.empty.missing, hasLength(10));
+    expect(UserProfile.empty.missing, hasLength(9));
+    expect(UserProfile.empty.missing, isNot(contains('History of falls')));
     expect(completeProfile().isComplete, isTrue);
     expect(completeProfile().completion, 100);
     expect(completeProfile().notes, isNull);
@@ -86,12 +87,49 @@ void main() {
     expect(features.values, isNot(contains('Test Person')));
     expect(features['ageYears'], 36);
     expect(features['bmi'], 22.9);
-    // Undisclosed is unknown, not "no".
-    expect(features['gender'], isNull);
-    expect(features['historyOfFainting'], isNull);
-    expect(features['historyOfFalls'], isFalse);
+    expect(features['gender'], 'female');
+    // "Not sure" is unknown, not "no".
+    expect(features['unexplainedFainting'], isNull);
+    expect(features.keys, isNot(contains('historyOfFalls')));
     expect(features['conditions'], isEmpty);
     expect(UserProfile.empty.toFeatures(today)['conditions'], isNull);
+  });
+
+  test('gender is male or female, and nothing is assigned for the user', () {
+    expect(Gender.values, [Gender.male, Gender.female]);
+    for (final old in ['other', 'undisclosed', null]) {
+      final profile = UserProfile.fromJson({
+        ...completeProfile().toJson(),
+        'gender': old,
+      }, today);
+      expect(profile.gender, isNull);
+      expect(profile.missing, ['Gender']);
+    }
+  });
+
+  test('answers to the replaced questions are not carried over', () {
+    final old = completeProfile().toJson()
+      ..remove('unexplainedFainting')
+      ..['fainting'] = 'no'
+      ..['falls'] = 'yes';
+    final profile = UserProfile.fromJson(old, today);
+    expect(profile.fainting, isNull);
+    expect(profile.missing, ['Unexplained fainting']);
+    expect(profile.toJson().keys, isNot(contains('falls')));
+  });
+
+  test('fainting details are optional and kept only with a Yes', () {
+    final base = completeProfile().toJson();
+    UserProfile read(String answer) => UserProfile.fromJson({
+      ...base,
+      'unexplainedFainting': answer,
+      'faintingDetails': ' Twice this year ',
+    }, today);
+
+    expect(read('yes').faintingDetails, 'Twice this year');
+    expect(read('yes').isComplete, isTrue);
+    expect(read('no').faintingDetails, isNull);
+    expect(read('notSure').faintingDetails, isNull);
   });
 
   test('the profile persists and dates the last measurement', () async {

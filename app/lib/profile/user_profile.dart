@@ -4,10 +4,8 @@
 library;
 
 enum Gender {
-  female('Female'),
   male('Male'),
-  other('Other'),
-  undisclosed('Prefer not to disclose');
+  female('Female');
 
   const Gender(this.label);
   final String label;
@@ -42,7 +40,23 @@ enum Condition {
   bool get exclusive => this == none || this == undisclosed;
 }
 
-/// An answer to a yes-or-no question about the past.
+/// Unexplained fainting or sudden loss of consciousness.
+enum Fainting {
+  yes('Yes'),
+  no('No'),
+  notSure('Not sure');
+
+  const Fainting(this.label);
+  final String label;
+
+  bool? get asBool => switch (this) {
+    Fainting.yes => true,
+    Fainting.no => false,
+    Fainting.notSure => null,
+  };
+}
+
+/// An answer to a yes-or-no question.
 enum Answer {
   yes('Yes'),
   no('No'),
@@ -133,8 +147,8 @@ class UserProfile {
     this.weightKg,
     this.smoking,
     this.conditions = const {},
-    this.falls,
     this.fainting,
+    this.faintingDetails,
     this.takesMedication,
     this.medications,
     this.notes,
@@ -153,8 +167,10 @@ class UserProfile {
 
   /// Empty means not answered yet.
   final Set<Condition> conditions;
-  final Answer? falls;
-  final Answer? fainting;
+  final Fainting? fainting;
+
+  /// Optional, and only kept with a Yes.
+  final String? faintingDetails;
   final Answer? takesMedication;
   final String? medications;
   final String? notes;
@@ -168,7 +184,7 @@ class UserProfile {
   int? age(DateTime today) => birth == null ? null : ageOn(birth!, today);
 
   /// Every question the profile needs before a wearable can be connected.
-  /// Notes and the list of medicines are optional.
+  /// Notes, fainting details and the list of medicines are optional.
   List<(String, bool)> get required => [
     ('Full name', fullName != null),
     ('Date of birth', birth != null),
@@ -177,8 +193,7 @@ class UserProfile {
     ('Weight', weightKg != null),
     ('Smoking', smoking != null),
     ('Chronic conditions', conditions.isNotEmpty),
-    ('History of falls', falls != null),
-    ('History of fainting', fainting != null),
+    ('Unexplained fainting', fainting != null),
     ('Current medications', takesMedication != null),
   ];
 
@@ -198,7 +213,7 @@ class UserProfile {
     final value = bmi;
     return {
       'ageYears': age(today),
-      'gender': gender == Gender.undisclosed ? null : gender?.name,
+      'gender': gender?.name,
       'heightCm': heightCm,
       'weightKg': weightKg,
       'bmi': value == null ? null : (value * 10).round() / 10,
@@ -212,8 +227,7 @@ class UserProfile {
                     conditions.contains(condition))
                   condition.name,
             ],
-      'historyOfFalls': falls?.asBool,
-      'historyOfFainting': fainting?.asBool,
+      'unexplainedFainting': fainting?.asBool,
       'takesMedication': takesMedication?.asBool,
       'medications': takesMedication == Answer.yes ? medications : null,
       'profileCompletion': completion,
@@ -230,8 +244,9 @@ class UserProfile {
     'weightKg': ?weightKg,
     'smoking': ?smoking?.name,
     'conditions': [for (final condition in conditions) condition.name],
-    'falls': ?falls?.name,
-    'fainting': ?fainting?.name,
+    // Not the old 'fainting' key: that answered a broader question.
+    'unexplainedFainting': ?fainting?.name,
+    'faintingDetails': ?faintingDetails,
     'takesMedication': ?takesMedication?.name,
     'medications': ?medications,
     'notes': ?notes,
@@ -282,8 +297,10 @@ class UserProfile {
         if (conditions is List)
           for (final item in conditions) ?named(Condition.values, item),
       },
-      falls: named(Answer.values, map['falls']),
-      fainting: named(Answer.values, map['fainting']),
+      fainting: named(Fainting.values, map['unexplainedFainting']),
+      faintingDetails: map['unexplainedFainting'] == Fainting.yes.name
+          ? text('faintingDetails', kMaxTextLength)
+          : null,
       takesMedication: named(Answer.values, map['takesMedication']),
       medications: text('medications', kMaxTextLength),
       notes: text('notes', kMaxTextLength),

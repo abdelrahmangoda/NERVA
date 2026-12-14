@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vitasense/theme/alert_colors.dart';
 import 'package:vitasense/theme/app_theme.dart';
 
 double _contrast(Color a, Color b) {
@@ -66,6 +67,30 @@ void main() {
       );
       expect(
         _contrast(palette.onNavSelected, palette.navSelected),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+  });
+
+  test('notification colours are readable in both themes', () {
+    for (final colors in [AlertColors.day, AlertColors.night]) {
+      for (final color in [
+        colors.text,
+        colors.muted,
+        colors.critical,
+        colors.warning,
+        colors.brand,
+      ]) {
+        expect(_contrast(color, colors.surface), greaterThanOrEqualTo(4.5));
+      }
+      for (final fill in [colors.critical, colors.warning]) {
+        expect(
+          _contrast(colors.onSeverity, fill),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      expect(
+        _contrast(colors.onBrand, colors.brand),
         greaterThanOrEqualTo(4.5),
       );
     }

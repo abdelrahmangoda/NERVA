@@ -49,6 +49,21 @@ Future<void> connect(WidgetTester tester, AppServices services) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> confirmAlertDismiss(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('alert-dismiss')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('dismiss-confirm')));
+  await tester.pumpAndSettle();
+}
+
+/// Marks every alert as seen, so that none floats over the control under test.
+Future<void> clearAlerts(WidgetTester tester, AppServices services) async {
+  for (final event in services.emergency.queue(simulating: false)) {
+    services.emergency.review(event);
+  }
+  await tester.pumpAndSettle();
+}
+
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -181,12 +196,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('BMI 22.9'), findsOneWidget);
 
+    expect(find.byKey(const Key('gender-male')), findsOneWidget);
+    expect(find.byKey(const Key('gender-female')), findsOneWidget);
+    expect(find.byKey(const Key('gender-other')), findsNothing);
+    expect(find.byKey(const Key('gender-undisclosed')), findsNothing);
+    expect(find.text('Have you had a fall before?'), findsNothing);
+
+    const details = Key('profile-fainting-details');
+    expect(find.byKey(details), findsNothing);
+    await tapVisible(tester, find.byKey(const Key('fainting-notSure')));
+    expect(find.byKey(details), findsNothing);
+    await tapVisible(tester, find.byKey(const Key('fainting-yes')));
+    await tester.ensureVisible(find.byKey(details));
+    await tester.enterText(find.byKey(details), 'Twice this year');
+
     await tapVisible(tester, find.byKey(const Key('condition-none')));
     await tapVisible(tester, find.byKey(const Key('condition-asthma')));
     await tapVisible(tester, find.byKey(const Key('profile-save')));
 
     final saved = services.profile.profile;
     expect(saved.conditions, {Condition.asthma});
+    expect(saved.fainting, Fainting.yes);
+    expect(saved.faintingDetails, 'Twice this year');
+    expect(saved.gender, isNull);
     expect(saved.heightCm, 175);
     expect(saved.isComplete, isFalse);
   });
@@ -357,8 +389,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('alert-dismiss')));
-    await tester.pumpAndSettle();
+    await confirmAlertDismiss(tester);
     expect(find.byKey(const Key('event-banner')), findsNothing);
     expect(services.emergency.events(simulating: false).single.reviewed, isTrue);
   });
@@ -369,8 +400,7 @@ void main() {
       readings: [sample(risk: RiskLevel.warning)],
     );
     await connect(tester, services);
-    await tester.tap(find.byKey(const Key('alert-dismiss')));
-    await tester.pumpAndSettle();
+    await confirmAlertDismiss(tester);
     await services.monitor.pollNow();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('event-banner')), findsNothing);
@@ -398,13 +428,108 @@ void main() {
     expect(find.text('+1 more alert'), findsOneWidget);
     expect(find.text('EMERGENCY'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('alert-dismiss')));
-    await tester.pumpAndSettle();
+    await confirmAlertDismiss(tester);
     expect(find.text('WARNING'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('alert-dismiss')));
-    await tester.pumpAndSettle();
+    await confirmAlertDismiss(tester);
     expect(find.byKey(const Key('event-banner')), findsNothing);
   });
+
+  testWidgets('the alert floats without moving the dashboard', (tester) async {
+    final services = await pumpApp(tester);
+    final card = find.byKey(const Key('card-health'));
+    final before = tester.getTopLeft(card);
+    await services.emergency.triggerSos();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('event-banner')), findsOneWidget);
+    expect(tester.getTopLeft(card), before);
+  });
+
+  testWidgets('Cancel keeps the alert, and swiping does not remove it', (
+    tester,
+  ) async {
+    final services = await pumpApp(tester);
+    await services.emergency.triggerSos();
+    await tester.pumpAndSettle();
+    final banner = find.byKey(const Key('event-banner'));
+
+    await tester.drag(banner, const Offset(400, 0));
+    await tester.drag(banner, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('alert-dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dismiss alert?'), findsOneWidget);
+    expect(
+      find.text(
+        'Are you sure you want to dismiss this notification? You can still '
+        'review this event in History.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('dismiss-cancel')));
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+    expect(services.emergency.events(simulating: false).single.reviewed, isFalse);
+  });
+
+  testWidgets('dismissing keeps the record and the active SOS', (tester) async {
+    final services = await pumpApp(tester);
+    await services.emergency.triggerSos();
+    await tester.pumpAndSettle();
+    await confirmAlertDismiss(tester);
+
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+    expect(services.emergency.events(simulating: false), hasLength(1));
+    expect(services.emergency.sosActive, isTrue);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('health-title'))).data,
+      'Critical',
+    );
+  });
+
+  testWidgets('View opens that event without asking', (tester) async {
+    final services = await pumpApp(tester);
+    await services.emergency.triggerSos();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('alert-view')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dismiss-dialog')), findsNothing);
+    expect(find.widgetWithText(AppBar, 'Event details'), findsOneWidget);
+    expect(find.text('Manual SOS'), findsWidgets);
+    expect(find.byKey(const Key('event-banner')), findsNothing);
+    expect(services.emergency.events(simulating: false).single.reviewed, isTrue);
+  });
+
+  for (final night in [false, true]) {
+    testWidgets('alert and dialog fit a narrow screen, night: $night', (
+      tester,
+    ) async {
+      final services = await pumpApp(tester, size: const Size(320, 568));
+      services.settings.setNight(night);
+      await services.emergency.triggerSos();
+      services.emergency.observe(
+        sample(risk: RiskLevel.warning),
+        AiPrediction(
+          risk: RiskLevel.warning,
+          timestamp: DateTime.now(),
+          simulated: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const Key('alert-dismiss')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('dismiss-confirm')));
+      await tester.pumpAndSettle();
+      // The warning queued behind the SOS is shown next.
+      expect(find.text('WARNING'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('the alert fits narrow and wide screens', (tester) async {
     for (final size in const [Size(320, 568), Size(1600, 900)]) {
@@ -413,7 +538,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final width = tester.getSize(find.byKey(const Key('event-banner'))).width;
-      expect(width, lessThanOrEqualTo(596));
+      expect(width, lessThanOrEqualTo(406));
       expect(width, lessThan(size.width));
       await tester.pumpWidget(const SizedBox());
     }
@@ -443,6 +568,7 @@ void main() {
         readings: [sample(risk: RiskLevel.warning)],
       );
       await connect(tester, services);
+      await clearAlerts(tester, services);
       for (final key in _cards.keys) {
         await tapVisible(tester, find.byKey(Key(key)));
         for (final range in _ranges) {

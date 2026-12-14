@@ -49,13 +49,12 @@ Telemetry sample({
 UserProfile completeProfile() => UserProfile(
   fullName: 'Test Person',
   birth: DateTime(1990, 6, 15),
-  gender: Gender.undisclosed,
+  gender: Gender.female,
   heightCm: 175,
   weightKg: 70,
   smoking: Smoking.never,
   conditions: const {Condition.none},
-  falls: Answer.no,
-  fainting: Answer.undisclosed,
+  fainting: Fainting.notSure,
   takesMedication: Answer.no,
 );
 

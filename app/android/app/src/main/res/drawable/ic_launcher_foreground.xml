@@ -12,19 +12,19 @@
         android:scaleY="0.58140">
         <path
             android:pathData="M14 80 L14 20 L29 20 C40 20 46 26 46 35 C46 44 40 50 29 50 L14 50"
-            android:strokeColor="#000000"
+            android:strokeColor="#FFF0DC"
             android:strokeWidth="13"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
             android:pathData="M50 40 L68 80 L87 20"
-            android:strokeColor="#6EE7B7"
+            android:strokeColor="#790B13"
             android:strokeWidth="21"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
             android:pathData="M50 40 L68 80 L87 20"
-            android:strokeColor="#FFFFFF"
+            android:strokeColor="#FFF0DC"
             android:strokeWidth="13"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />

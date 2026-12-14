@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/safety_event.dart';
 import '../../models/telemetry.dart';
+import '../../theme/alert_colors.dart';
 import '../../theme/app_theme.dart';
 import '../format.dart';
 import 'severity.dart';
@@ -25,8 +26,14 @@ String alertSummary(SafetyEvent event) {
   ].join(' • ');
 }
 
-/// The floating in-app notification. It has no timer: it stays until the user
-/// presses View or Dismiss.
+/// Below this width the buttons use the whole card instead of lining up with
+/// the text.
+const double _indentFrom = 300;
+const double _iconSize = 40;
+const double _iconGap = 12;
+
+/// The floating notification. It has no timer and cannot be swiped away: it
+/// stays until the user presses View or confirms Dismiss.
 class AlertCard extends StatelessWidget {
   const AlertCard({
     super.key,
@@ -45,112 +52,134 @@ class AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final colors = AlertColors.of(context);
     final severity = Severity.of(event.risk);
-    final color = severity.color(palette);
-    final radius = BorderRadius.circular(kCardRadius);
+    final (accent, onAccent, label) = switch (severity) {
+      Severity.critical => (colors.critical, colors.onSeverity, severity.label),
+      Severity.warning => (colors.warning, colors.onSeverity, severity.label),
+      _ => (colors.brand, colors.onBrand, Severity.info.label),
+    };
+    final icon = event.manual
+        ? Icons.sos
+        : severity == Severity.critical || severity == Severity.warning
+        ? severity.icon
+        : Severity.info.icon;
     final now = DateTime.now();
     final time = event.time;
     final today =
         time.year == now.year &&
         time.month == now.month &&
         time.day == now.day;
-
-    final details = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            SeverityBadge(severity),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                event.manual ? 'SOS' : 'Risk alert',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: palette.muted, fontSize: 12),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              today ? hourLabel(time) : '${shortDate(time)}, ${hourLabel(time)}',
-              style: TextStyle(color: palette.muted, fontSize: 12),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        Text(
-          event.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: palette.text,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
-          ),
-        ),
-        Text(
-          alertSummary(event),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: palette.muted, fontSize: 13),
-        ),
-      ],
-    );
+    final small = TextStyle(color: colors.muted, fontSize: 11, height: 1.2);
 
     final body = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SeverityIcon(severity, icon: event.manual ? Icons.sos : null),
-        const SizedBox(width: 12),
-        Expanded(child: details),
+        Container(
+          width: _iconSize,
+          height: _iconSize,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: accent, size: 22),
+        ),
+        const SizedBox(width: _iconGap),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 10.5,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        if (waiting > 0) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '+$waiting more ${waiting == 1 ? 'alert' : 'alerts'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: small,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    today
+                        ? hourLabel(time)
+                        : '${shortDate(time)}, ${hourLabel(time)}',
+                    style: small,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                event.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 15,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                alertSummary(event),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 12.5,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
 
-    const buttonSize = Size(80, 40);
     final actions = Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        OutlinedButton(
-          key: const Key('alert-dismiss'),
-          onPressed: onDismiss,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: palette.text,
-            minimumSize: buttonSize,
-            tapTargetSize: MaterialTapTargetSize.padded,
+        Expanded(
+          child: OutlinedButton(
+            key: const Key('alert-dismiss'),
+            onPressed: onDismiss,
+            style: alertSecondaryStyle(colors),
+            child: const Text('Dismiss'),
           ),
-          child: const Text('Dismiss'),
         ),
         const SizedBox(width: 8),
-        FilledButton(
-          key: const Key('alert-view'),
-          onPressed: onView,
-          style: FilledButton.styleFrom(
-            backgroundColor: color,
-            foregroundColor: palette.onSeverity,
-            minimumSize: buttonSize,
-            tapTargetSize: MaterialTapTargetSize.padded,
+        Expanded(
+          child: FilledButton(
+            key: const Key('alert-view'),
+            onPressed: onView,
+            style: alertPrimaryStyle(accent, onAccent),
+            child: const Text('View'),
           ),
-          child: const Text('View'),
         ),
       ],
     );
 
-    final more = waiting == 0
-        ? const SizedBox.shrink()
-        : Text(
-            '+$waiting more ${waiting == 1 ? 'alert' : 'alerts'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: palette.text,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          );
-
+    final radius = BorderRadius.circular(20);
     // No tooltips here: this sits above the navigator, which owns the overlay.
     return Semantics(
       container: true,
@@ -160,62 +189,44 @@ class AlertCard extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: palette.shadow,
-              blurRadius: 16,
-              offset: const Offset(0, 4),
+              color: colors.shadow,
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: Material(
           key: const Key('event-banner'),
-          color: palette.floating,
+          color: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: BorderSide(
-              color: color.withValues(alpha: 0.6),
-              width: 1.2,
-            ),
+            side: BorderSide(color: colors.border),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 8),
             child: LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 500) {
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            body,
-                            Padding(
-                              padding: const EdgeInsets.only(left: 52),
-                              child: more,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      actions,
-                    ],
-                  );
-                }
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    body,
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(child: more),
-                        actions,
-                      ],
+              builder: (context, constraints) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  body,
+                  const SizedBox(height: 5),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: constraints.maxWidth >= _indentFrom
+                          ? _iconSize + _iconGap
+                          : 0,
                     ),
-                  ],
-                );
-              },
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: actions,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -223,3 +234,36 @@ class AlertCard extends StatelessWidget {
     );
   }
 }
+
+const TextStyle _buttonText = TextStyle(
+  fontFamily: kFontFamily,
+  fontSize: 13,
+  fontWeight: FontWeight.w700,
+);
+
+final RoundedRectangleBorder _buttonShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(12),
+);
+
+/// Dismiss and Cancel: quiet, outlined.
+ButtonStyle alertSecondaryStyle(AlertColors colors) => OutlinedButton.styleFrom(
+  foregroundColor: colors.text,
+  backgroundColor: colors.secondary,
+  side: BorderSide(color: colors.border),
+  shape: _buttonShape,
+  textStyle: _buttonText,
+  minimumSize: const Size(88, 36),
+  padding: const EdgeInsets.symmetric(horizontal: 10),
+  tapTargetSize: MaterialTapTargetSize.padded,
+);
+
+ButtonStyle alertPrimaryStyle(Color fill, Color onFill) =>
+    FilledButton.styleFrom(
+      foregroundColor: onFill,
+      backgroundColor: fill,
+      shape: _buttonShape,
+      textStyle: _buttonText,
+      minimumSize: const Size(88, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );

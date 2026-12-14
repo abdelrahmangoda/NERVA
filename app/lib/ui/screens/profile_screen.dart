@@ -22,14 +22,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _height = TextEditingController();
   final _weight = TextEditingController();
   final _medications = TextEditingController();
+  final _faintingDetails = TextEditingController();
   final _notes = TextEditingController();
 
   DateTime? _birth;
   Gender? _gender;
   Smoking? _smoking;
   Set<Condition> _conditions = {};
-  Answer? _falls;
-  Answer? _fainting;
+  Fainting? _fainting;
   Answer? _takesMedication;
 
   String? _nameError;
@@ -48,19 +48,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _height.text = _text(saved.heightCm);
     _weight.text = _text(saved.weightKg);
     _medications.text = saved.medications ?? '';
+    _faintingDetails.text = saved.faintingDetails ?? '';
     _notes.text = saved.notes ?? '';
     _birth = saved.birth;
     _gender = saved.gender;
     _smoking = saved.smoking;
     _conditions = {...saved.conditions};
-    _falls = saved.falls;
     _fainting = saved.fainting;
     _takesMedication = saved.takesMedication;
   }
 
   @override
   void dispose() {
-    for (final controller in [_name, _height, _weight, _medications, _notes]) {
+    for (final controller in [
+      _name,
+      _height,
+      _weight,
+      _medications,
+      _faintingDetails,
+      _notes,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -95,8 +102,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       weightKg: _valid(_weight.text, validWeight),
       smoking: _smoking,
       conditions: _conditions,
-      falls: _falls,
       fainting: _fainting,
+      faintingDetails: _fainting == Fainting.yes
+          ? optional(_faintingDetails)
+          : null,
       takesMedication: _takesMedication,
       medications: _takesMedication == Answer.yes
           ? optional(_medications)
@@ -430,25 +439,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         _question(
-                          'Have you had a fall before?',
-                          _choices(
-                            'falls',
-                            Answer.values,
-                            _falls,
-                            (a) => a.label,
-                            (a) => _falls = a,
-                          ),
-                        ),
-                        _question(
-                          'Have you ever fainted?',
+                          'Have you ever experienced unexplained fainting or '
+                          'sudden loss of consciousness?',
                           _choices(
                             'fainting',
-                            Answer.values,
+                            Fainting.values,
                             _fainting,
                             (a) => a.label,
                             (a) => _fainting = a,
                           ),
                         ),
+                        Text(
+                          'Leave out faints with an obvious cause.',
+                          style: TextStyle(color: palette.muted, fontSize: 12),
+                        ),
+                        if (_fainting == Fainting.yes) ...[
+                          kGap,
+                          TextField(
+                            key: const Key('profile-fainting-details'),
+                            controller: _faintingDetails,
+                            maxLength: kMaxTextLength,
+                            maxLines: 4,
+                            minLines: 2,
+                            decoration: _decoration(
+                              'Medical details (optional)',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
