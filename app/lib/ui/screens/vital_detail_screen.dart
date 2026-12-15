@@ -12,21 +12,50 @@ import '../widgets/limits_dialog.dart';
 import '../widgets/trend_chart.dart';
 import 'event_detail_screen.dart';
 
-enum VitalKind { heartRate, spo2 }
+enum VitalKind { heartRate, spo2, temperature, humidity }
 
-/// Analytics for heart rate or SpO₂.
+/// Analytics for heart rate, SpO₂, temperature, or humidity.
 class VitalDetailScreen extends StatelessWidget {
   const VitalDetailScreen.heartRate({super.key}) : kind = VitalKind.heartRate;
 
   const VitalDetailScreen.spo2({super.key}) : kind = VitalKind.spo2;
 
+  const VitalDetailScreen.temperature({super.key})
+    : kind = VitalKind.temperature;
+
+  const VitalDetailScreen.humidity({super.key}) : kind = VitalKind.humidity;
+
   final VitalKind kind;
 
   bool get _heart => kind == VitalKind.heartRate;
-  Metric get _metric => _heart ? Metric.heartRate : Metric.spo2;
-  String get _unit => _heart ? 'BPM' : '%';
-  Color _color(AppPalette palette) =>
-      _heart ? palette.heartRate : palette.spo2;
+  bool get _hasLimits =>
+      kind == VitalKind.heartRate || kind == VitalKind.spo2;
+
+  Metric get _metric => switch (kind) {
+    VitalKind.heartRate => Metric.heartRate,
+    VitalKind.spo2 => Metric.spo2,
+    VitalKind.temperature => Metric.temperature,
+    VitalKind.humidity => Metric.humidity,
+  };
+
+  String get _unit => switch (kind) {
+    VitalKind.heartRate => 'BPM',
+    VitalKind.spo2 => '%',
+    VitalKind.temperature => '°C',
+    VitalKind.humidity => '%',
+  };
+
+  Color _color(AppPalette palette) => switch (kind) {
+    VitalKind.heartRate => palette.heartRate,
+    VitalKind.spo2 => palette.spo2,
+    VitalKind.temperature => const Color(0xFFF59E0B),
+    VitalKind.humidity => const Color(0xFF38BDF8),
+  };
+
+  String _formatVal(num v) =>
+      (kind == VitalKind.temperature || kind == VitalKind.humidity)
+          ? v.toDouble().toStringAsFixed(1)
+          : v.round().toString();
 
   Future<void> _editLimits(BuildContext context, AppServices app) async {
     final settings = app.settings;
@@ -56,14 +85,19 @@ class VitalDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnalyticsScreen(
-    title: _heart ? 'Heart rate' : 'Blood oxygen (SpO₂)',
+    title: switch (kind) {
+      VitalKind.heartRate => 'Heart rate',
+      VitalKind.spo2 => 'Blood oxygen (SpO₂)',
+      VitalKind.temperature => 'Temperature',
+      VitalKind.humidity => 'Humidity',
+    },
     header: (context, app) {
       final sample = app.monitor.current;
       final value = sample == null ? null : _metric.of(sample);
       return [
         CurrentReading(
           label: 'Current',
-          value: value?.toString(),
+          value: value == null ? null : _formatVal(value),
           unit: _unit,
           color: _color(context.palette),
           measuredAt: app.monitor.history.latest(_metric)?.time,
@@ -75,7 +109,12 @@ class VitalDetailScreen extends StatelessWidget {
       final stat = data.total[_metric];
       return [
         SectionCard(
-          title: _heart ? 'Heart-rate trend' : 'Oxygen saturation trend',
+          title: switch (kind) {
+            VitalKind.heartRate => 'Heart-rate trend',
+            VitalKind.spo2 => 'Oxygen saturation trend',
+            VitalKind.temperature => 'Temperature trend',
+            VitalKind.humidity => 'Humidity trend',
+          },
           children: [
             if (stat == null)
               EmptyChart(data.emptyMessage)
@@ -86,9 +125,16 @@ class VitalDetailScreen extends StatelessWidget {
                 end: data.period.end,
                 ticks: axisTicks(data.period),
                 unit: _unit,
-                minSpan: _heart ? 20 : 8,
-                floor: 0,
-                ceiling: _heart ? null : 100,
+                minSpan: switch (kind) {
+                  VitalKind.heartRate => 20,
+                  VitalKind.spo2 => 8,
+                  VitalKind.temperature => 10,
+                  VitalKind.humidity => 15,
+                },
+                floor: kind == VitalKind.temperature ? null : 0,
+                ceiling: (kind == VitalKind.spo2 || kind == VitalKind.humidity)
+                    ? 100
+                    : null,
                 maxGap: data.live ? const Duration(seconds: 15) : null,
                 semanticLabel: 'Trend chart in $_unit',
                 series: [
@@ -114,15 +160,15 @@ class VitalDetailScreen extends StatelessWidget {
           ],
         ),
         StatGrid([
-          ('Minimum', stat == null ? '—' : '${stat.min.round()} $_unit'),
+          ('Minimum', stat == null ? '—' : '${_formatVal(stat.min)} $_unit'),
           (
             'Average',
             stat == null ? '—' : '${stat.average.toStringAsFixed(1)} $_unit',
           ),
-          ('Maximum', stat == null ? '—' : '${stat.max.round()} $_unit'),
+          ('Maximum', stat == null ? '—' : '${_formatVal(stat.max)} $_unit'),
         ]),
-        _limitsCard(context, app, data),
-        _eventsCard(context, app, data),
+        if (_hasLimits) _limitsCard(context, app, data),
+        if (_hasLimits) _eventsCard(context, app, data),
         SectionCard(
           title: 'Historical readings',
           children: [
@@ -134,21 +180,30 @@ class VitalDetailScreen extends StatelessWidget {
                     (
                       slotLabel(slot),
                       data.live
-                          ? '${reading.average.round()} $_unit'
-                          : 'Average ${reading.average.round()} $_unit • '
-                                '${reading.min.round()} to ${reading.max.round()}',
+                          ? '${_formatVal(reading.average)} $_unit'
+                          : 'Average ${_formatVal(reading.average)} $_unit • '
+                                '${_formatVal(reading.min)} to ${_formatVal(reading.max)}',
                     ),
               ],
             ),
           ],
         ),
         Text(
-          _heart
-              ? 'BPM is heartbeats per minute. Wearable readings are not '
-                    'medical measurements.'
-              : 'SpO₂ is the estimated share of haemoglobin carrying oxygen. '
-                    'Wrist and finger sensors are affected by movement and fit, '
-                    'and are not medical measurements.',
+          switch (kind) {
+            VitalKind.heartRate =>
+              'BPM is heartbeats per minute. Wearable readings are not '
+                  'medical measurements.',
+            VitalKind.spo2 =>
+              'SpO₂ is the estimated share of haemoglobin carrying oxygen. '
+                  'Wrist and finger sensors are affected by movement and fit, '
+                  'and are not medical measurements.',
+            VitalKind.temperature =>
+              'Ambient temperature measured by the DHT22 sensor. Normal '
+                  'comfort range is 15–32 °C.',
+            VitalKind.humidity =>
+              'Relative humidity measured by the DHT22 sensor. Normal '
+                  'comfort range is 30–70 %.',
+          },
           style: TextStyle(color: context.palette.muted),
         ),
       ];

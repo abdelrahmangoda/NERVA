@@ -174,7 +174,10 @@ class DashboardPage extends StatelessWidget {
                   value: sample?.temperature,
                   unit: '°C',
                   label: temperatureLabel(sample?.temperature),
-                  onTap: () {},
+                  onTap: () => openScreen(
+                    context,
+                    const VitalDetailScreen.temperature(),
+                  ),
                 ),
                 VitalCard(
                   key: const Key('card-humidity'),
@@ -183,7 +186,10 @@ class DashboardPage extends StatelessWidget {
                   value: sample?.humidity,
                   unit: '%',
                   label: humidityLabel(sample?.humidity),
-                  onTap: () {},
+                  onTap: () => openScreen(
+                    context,
+                    const VitalDetailScreen.humidity(),
+                  ),
                 ),
               ),
               const SizedBox(height: kDashGap),

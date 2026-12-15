@@ -9,6 +9,8 @@ import '../models/telemetry.dart';
 enum Metric {
   heartRate,
   spo2,
+  temperature,
+  humidity,
   battery,
   gyroX,
   gyroY,
@@ -23,6 +25,8 @@ enum Metric {
   num? of(Telemetry sample) => switch (this) {
     Metric.heartRate => sample.heartRate,
     Metric.spo2 => sample.spo2,
+    Metric.temperature => sample.temperature,
+    Metric.humidity => sample.humidity,
     Metric.battery => sample.battery,
     Metric.gyroX => sample.motion.gyro?.x,
     Metric.gyroY => sample.motion.gyro?.y,
