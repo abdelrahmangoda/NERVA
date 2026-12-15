@@ -117,7 +117,8 @@ bool fallDetected = false;
 unsigned long fallDetectedAt = 0;
 
 bool errorCountdownActive = false;
-bool errorTimedOut = false;
+bool errorContinuous = false;
+bool alarmSilenced = false;
 unsigned long errorStartMs = 0;
 unsigned long lastBlinkMs = 0;
 bool blinkState = false;
@@ -432,6 +433,8 @@ void startupAlert() {
 void setAlarm(bool active) {
   alarmActive = active;
   if (active) {
+    alarmSilenced = false;
+    errorContinuous = false;
     errorStartMs = millis();
     lastBlinkMs = errorStartMs;
     blinkState = true;
@@ -440,6 +443,7 @@ void setAlarm(bool active) {
   } else {
     fallDetected = false;
     errorCountdownActive = false;
+    errorContinuous = false;
     blinkState = false;
     digitalWrite(LED_PIN, LOW);
     digitalWrite(BUZZER_PIN, LOW);
@@ -467,13 +471,14 @@ bool checkVitalsStatus(bool& vitalEmergency, bool& vitalWarning) {
 void runTwoStagePattern(unsigned long now, unsigned long startMs) {
   unsigned long elapsed = now - startMs;
   if (elapsed >= ERROR_COUNTDOWN_MS) {
-    alarmActive = false;
-    errorCountdownActive = false;
-    errorTimedOut = true;
-    blinkState = false;
-    digitalWrite(LED_PIN, LOW);
-    digitalWrite(BUZZER_PIN, LOW);
-    Serial.println("15s alarm finished — LED & Buzzer stopped.");
+    // After 15s with emergency/error still active: stay ON continuously until silenced or recovered.
+    if (!errorContinuous) {
+      errorContinuous = true;
+      Serial.println("15s elapsed — LED & Buzzer ON continuously until cleared or button pressed.");
+    }
+    blinkState = true;
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
     return;
   }
 
@@ -502,9 +507,10 @@ void updateErrorAlert() {
   bool hasError = checkVitalsStatus(vitalEmergency, vitalWarning);
 
   if (!hasError) {
-    if (errorCountdownActive || errorTimedOut) {
+    if (errorCountdownActive || errorContinuous || alarmSilenced) {
       errorCountdownActive = false;
-      errorTimedOut = false;
+      errorContinuous = false;
+      alarmSilenced = false;
       blinkState = false;
       digitalWrite(LED_PIN, LOW);
       digitalWrite(BUZZER_PIN, LOW);
@@ -512,7 +518,7 @@ void updateErrorAlert() {
     return;
   }
 
-  if (errorTimedOut) return;
+  if (alarmSilenced) return;
 
   if (!errorCountdownActive) {
     errorCountdownActive = true;
@@ -540,7 +546,13 @@ void checkSOSButton() {
 
       // INPUT_PULLUP: button pressed = LOW
       if (stableButtonState == LOW) {
-        setAlarm(!alarmActive);
+        Serial.println("SOS BUTTON PRESSED!");
+        if (alarmActive || errorCountdownActive || errorContinuous) {
+          setAlarm(false);
+          alarmSilenced = true;
+        } else {
+          setAlarm(true);
+        }
       }
     }
   }
