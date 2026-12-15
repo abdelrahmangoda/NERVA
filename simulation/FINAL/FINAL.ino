@@ -120,7 +120,9 @@ unsigned long lastPostureChangeMs = 0;
 // ===================== SOS & ERROR COUNTDOWN STATE =====================
 bool alarmActive = false;       // Manual SOS (button / API)
 bool fallDetected = false;
+bool drowningDetected = false;
 unsigned long fallDetectedAt = 0;
+unsigned long drowningDetectedAt = 0;
 
 bool errorCountdownActive = false;
 bool errorContinuous = false;
@@ -252,7 +254,9 @@ void readMPU() {
   }
 
   if (!aquaticMode) {
-    if (accelMag >= 2.2f || (gyroSpeed >= 180.0f && accelMag >= 1.5f)) {
+    drowningDetected = false;
+    // Sudden strong movement/change across all axes -> Fall detected.
+    if (accelMag >= 2.2f || (gyroSpeed >= 150.0f && accelMag >= 1.6f) || gyroSpeed >= 220.0f) {
       fallDetected = true;
       fallDetectedAt = millis();
     } else if (fallDetected && (millis() - fallDetectedAt >= 15000)) {
@@ -260,6 +264,13 @@ void readMPU() {
     }
   } else {
     fallDetected = false;
+    // Fast chaotic movement in water -> Drowning emergency.
+    if ((accelMag >= 2.0f && gyroSpeed >= 150.0f) || gyroSpeed >= 220.0f) {
+      drowningDetected = true;
+      drowningDetectedAt = millis();
+    } else if (drowningDetected && (millis() - drowningDetectedAt >= 15000)) {
+      drowningDetected = false;
+    }
   }
 }
 
@@ -396,8 +407,10 @@ void stepAI() {
     if (aquaticMode) {
       if (magStd < 0.05f && gyroMean < 15.0f) {
         aiActivity = "FLOATING";
-      } else if (magStd >= 0.45f || gyroMean >= 160.0f) {
-        aiActivity = "AQUATIC DISTRESS";
+      } else if (magStd >= 0.35f || gyroMean >= 140.0f) {
+        aiActivity = "DROWNING";
+        drowningDetected = true;
+        drowningDetectedAt = millis();
       } else {
         aiActivity = "SWIMMING";
       }
@@ -519,6 +532,7 @@ void setAlarm(bool active) {
     digitalWrite(BUZZER_PIN, HIGH);
   } else {
     fallDetected = false;
+    drowningDetected = false;
     errorCountdownActive = false;
     errorContinuous = false;
     blinkState = false;
@@ -542,7 +556,7 @@ bool checkVitalsStatus(bool& vitalEmergency, bool& vitalWarning) {
                  (validTemp && ((ambientTemp >= 5.0f && ambientTemp < 15.0f) || (ambientTemp > 32.0f && ambientTemp <= 40.0f))) ||
                  (validHum && ((humidity >= 20.0f && humidity < 30.0f) || (humidity > 70.0f && humidity <= 85.0f)));
 
-  return vitalEmergency || vitalWarning || fallDetected;
+  return vitalEmergency || vitalWarning || fallDetected || drowningDetected;
 }
 
 void runTwoStagePattern(unsigned long now, unsigned long startMs) {
@@ -689,9 +703,11 @@ void handleTelemetry() {
   const char* riskLevel = "LOW";
   String activity = aiActivity.length() > 0 ? aiActivity : String(mpuOK ? "Monitoring" : "Idle");
 
-  if (alarmActive || vitalEmergency) {
+  if (alarmActive || vitalEmergency || drowningDetected) {
     riskLevel = "EMERGENCY";
-    if (vitalEmergency) {
+    if (drowningDetected) {
+      activity = "DROWNING";
+    } else if (vitalEmergency) {
       if (validSpO2 && spo2 < 90.0f) activity = "Critical SpO2";
       else if (validHR && (heartRate < 40.0f || heartRate > 170.0f)) activity = "Critical HR";
       else if (validTemp && (ambientTemp < 5.0f || ambientTemp > 40.0f)) activity = "Extreme Temp";
@@ -702,9 +718,6 @@ void handleTelemetry() {
   } else if (fallDetected) {
     riskLevel = "WARNING";
     activity = "FALL DETECTED";
-  } else if (aquaticMode && aiActivity == "AQUATIC DISTRESS") {
-    riskLevel = "WARNING";
-    activity = "AQUATIC DISTRESS";
   } else if (vitalWarning) {
     riskLevel = "WARNING";
     if (validHR && heartRate > 140.0f) activity = "High HR";
@@ -749,8 +762,9 @@ void handleMode() {
     if (nextAquatic != aquaticMode) {
       aquaticMode = nextAquatic;
       aiSampleIdx = 0;
-      aiActivity = aquaticMode ? "SWIMMING" : "Monitoring";
+      aiActivity = aquaticMode ? "FLOATING" : restingPosture;
       fallDetected = false;
+      drowningDetected = false;
       activateModel(aquaticMode);
       Serial.print("Mode switched to: ");
       Serial.println(aquaticMode ? "AQUATIC" : "LAND");
