@@ -126,7 +126,9 @@ const unsigned long ERROR_COUNTDOWN_MS = 15000;
 bool lastButtonReading = HIGH;
 bool stableButtonState = HIGH;
 unsigned long lastDebounceTime = 0;
+unsigned long lastButtonTriggerMs = 0;
 const unsigned long debounceDelay = 45;
+const unsigned long buttonCooldownMs = 500;
 
 // ===================== TIMERS =====================
 unsigned long lastDHTRead = 0;
@@ -545,7 +547,8 @@ void checkSOSButton() {
       stableButtonState = reading;
 
       // INPUT_PULLUP: button pressed = LOW
-      if (stableButtonState == LOW) {
+      if (stableButtonState == LOW && (millis() - lastButtonTriggerMs) >= buttonCooldownMs) {
+        lastButtonTriggerMs = millis();
         Serial.println("SOS BUTTON PRESSED!");
         if (alarmActive || errorCountdownActive || errorContinuous) {
           setAlarm(false);
