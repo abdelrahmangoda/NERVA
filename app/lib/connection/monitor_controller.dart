@@ -76,6 +76,7 @@ class MonitorController extends ChangeNotifier {
   DateTime? _lastDeviceUpdate;
   String? _error;
   int _failures = 0;
+  bool _aquaticMode = false;
 
   MonitorMode get mode => _mode;
   ConnectionPhase get phase => _phase;
@@ -83,6 +84,7 @@ class MonitorController extends ChangeNotifier {
   Duration get pollInterval => _pollInterval;
   bool get simulating => _mode == MonitorMode.simulation;
   bool get deviceSelected => _mode == MonitorMode.device;
+  bool get aquaticMode => _aquaticMode;
 
   /// The latest valid sample, or null as soon as a read fails.
   Telemetry? get current => _current;
@@ -170,6 +172,18 @@ class MonitorController extends ChangeNotifier {
     _saveConnection();
     notifyListeners();
     unawaited(pollNow());
+  }
+
+  void setAquaticMode(bool enabled) {
+    if (_aquaticMode == enabled) return;
+    _aquaticMode = enabled;
+    notifyListeners();
+    if (deviceSelected) {
+      final uri = Uri.parse(_endpoint).resolve(
+        '/api/mode?value=${enabled ? 'AQUATIC' : 'LAND'}',
+      );
+      unawaited(http.post(uri).catchError((_) => http.Response('', 500)));
+    }
   }
 
   /// Reads immediately instead of waiting for the next scheduled poll.

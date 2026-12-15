@@ -71,6 +71,7 @@ class Telemetry {
     this.humidity,
     this.battery,
     this.fallDetected,
+    this.aquatic = false,
     this.motion = const MotionSample(),
     this.activity,
     this.risk = RiskLevel.unknown,
@@ -90,6 +91,7 @@ class Telemetry {
   /// The wearable's own fall flag. Null when it does not report one, which is
   /// not the same as "no fall".
   final bool? fallDetected;
+  final bool aquatic;
   final MotionSample motion;
 
   /// Prediction fields, exactly as reported by the source.

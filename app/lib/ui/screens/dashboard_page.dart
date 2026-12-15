@@ -84,6 +84,51 @@ class DashboardPage extends StatelessWidget {
                     : null,
               ),
               const SizedBox(height: kDashGap),
+              DashCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      monitor.aquaticMode ? Icons.pool : Icons.directions_walk,
+                      size: 20,
+                      color: monitor.aquaticMode
+                          ? const Color(0xFF38BDF8)
+                          : context.palette.accent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            monitor.aquaticMode ? 'Aquatic Mode' : 'Normal Mode',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: context.palette.text,
+                            ),
+                          ),
+                          Text(
+                            monitor.aquaticMode
+                                ? 'Swimming AI & water safety active'
+                                : 'Land activity & fall detection active',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: context.palette.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      key: const Key('switch-aquatic-mode'),
+                      value: monitor.aquaticMode,
+                      onChanged: monitor.setAquaticMode,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: kDashGap),
               _Pair(
                 VitalCard(
                   key: const Key('card-heart-rate'),

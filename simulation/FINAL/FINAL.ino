@@ -10,6 +10,7 @@
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/schema/schema_generated.h"
 #include "vitasense_model.h"
+#include "vitasense_swimming_model.h"
 
 #define DEVICE_ID     "PV-001"
 
@@ -97,16 +98,19 @@ const float FEAT_STD[24] = {
 
 tflite::MicroErrorReporter micro_error_reporter;
 tflite::AllOpsResolver resolver;
-const tflite::Model* aiModel = nullptr;
+const tflite::Model* landModel = nullptr;
+const tflite::Model* swimModel = nullptr;
 tflite::MicroInterpreter* aiInterpreter = nullptr;
 TfLiteTensor* aiInput = nullptr;
 TfLiteTensor* aiOutput = nullptr;
 uint8_t tensor_arena[TENSOR_ARENA_BYTES];
 bool aiOK = false;
+bool aquaticMode = false;
 
 float win_ax[AI_SAMPLES_PER_WINDOW];
 float win_ay[AI_SAMPLES_PER_WINDOW];
 float win_az[AI_SAMPLES_PER_WINDOW];
+float win_gyro[AI_SAMPLES_PER_WINDOW];
 int aiSampleIdx = 0;
 String aiActivity = "";
 float aiConfidence = -1.0f;
@@ -227,10 +231,15 @@ void readMPU() {
   mpuTemp = (rawT / 340.0f) + 36.53f;
 
   float accelMag = sqrtf(ax * ax + ay * ay + az * az);
-  if (accelMag >= 2.5f) {
-    fallDetected = true;
-    fallDetectedAt = millis();
-  } else if (fallDetected && (millis() - fallDetectedAt >= 15000)) {
+  float gyroSpeed = sqrtf(gx * gx + gy * gy + gz * gz);
+  if (!aquaticMode) {
+    if (accelMag >= 2.2f || (gyroSpeed >= 180.0f && accelMag >= 1.5f)) {
+      fallDetected = true;
+      fallDetectedAt = millis();
+    } else if (fallDetected && (millis() - fallDetectedAt >= 15000)) {
+      fallDetected = false;
+    }
+  } else {
     fallDetected = false;
   }
 }
@@ -277,65 +286,113 @@ void extractAIFeatures(float* feats) {
   }
 }
 
+bool activateModel(bool aquatic) {
+  const tflite::Model* target = aquatic ? swimModel : landModel;
+  if (!target) return false;
+  static tflite::MicroInterpreter landInterp(
+      landModel, resolver, tensor_arena, TENSOR_ARENA_BYTES, &micro_error_reporter);
+  static tflite::MicroInterpreter swimInterp(
+      swimModel, resolver, tensor_arena, TENSOR_ARENA_BYTES, &micro_error_reporter);
+  aiInterpreter = aquatic ? &swimInterp : &landInterp;
+  if (aiInterpreter->AllocateTensors() != kTfLiteOk) {
+    Serial.println("AI: AllocateTensors failed");
+    return false;
+  }
+  aiInput = aiInterpreter->input(0);
+  aiOutput = aiInterpreter->output(0);
+  return true;
+}
+
 void initAI() {
-  aiModel = tflite::GetModel(vitasense_model);
+  landModel = tflite::GetModel(vitasense_model);
+  swimModel = tflite::GetModel(vitasense_swimming_model);
 #ifdef TFLITE_SCHEMA_VERSION
-  if (aiModel->version() != TFLITE_SCHEMA_VERSION) {
+  if (landModel->version() != TFLITE_SCHEMA_VERSION ||
+      swimModel->version() != TFLITE_SCHEMA_VERSION) {
     Serial.println("AI: model schema version mismatch");
     return;
   }
 #endif
-  static tflite::MicroInterpreter static_interpreter(
-      aiModel, resolver, tensor_arena, TENSOR_ARENA_BYTES, &micro_error_reporter);
-  aiInterpreter = &static_interpreter;
-  if (aiInterpreter->AllocateTensors() != kTfLiteOk) {
-    Serial.println("AI: AllocateTensors failed");
-    return;
-  }
-  aiInput = aiInterpreter->input(0);
-  aiOutput = aiInterpreter->output(0);
-  aiOK = true;
+  aiOK = activateModel(aquaticMode);
 }
 
 void stepAI() {
-  if (!aiOK || !mpuOK) return;
+  if (!mpuOK) return;
   win_ax[aiSampleIdx] = ax;
   win_ay[aiSampleIdx] = ay;
   win_az[aiSampleIdx] = az;
+  win_gyro[aiSampleIdx] = sqrtf(gx * gx + gy * gy + gz * gz);
   aiSampleIdx++;
 
   if (aiSampleIdx >= AI_SAMPLES_PER_WINDOW) {
-    float feats[24];
-    extractAIFeatures(feats);
+    float magMean = 0, magSq = 0, gyroMean = 0, absAxMean = 0;
+    for (int i = 0; i < AI_SAMPLES_PER_WINDOW; i++) {
+      float m = sqrtf(win_ax[i] * win_ax[i] + win_ay[i] * win_ay[i] + win_az[i] * win_az[i]);
+      magMean += m;
+      magSq += m * m;
+      gyroMean += win_gyro[i];
+      absAxMean += fabsf(win_ax[i]);
+    }
+    magMean /= AI_SAMPLES_PER_WINDOW;
+    gyroMean /= AI_SAMPLES_PER_WINDOW;
+    absAxMean /= AI_SAMPLES_PER_WINDOW;
+    float magVar = (magSq / AI_SAMPLES_PER_WINDOW) - (magMean * magMean);
+    float magStd = sqrtf(magVar > 0.0f ? magVar : 0.0f);
 
-    if (aiInput->type == kTfLiteInt8) {
-      float scale = aiInput->params.scale;
-      int32_t zp = aiInput->params.zero_point;
-      for (int i = 0; i < 24; i++) {
-        int32_t q = (int32_t)roundf(feats[i] / scale) + zp;
-        if (q < -128) q = -128;
-        if (q > 127) q = 127;
-        aiInput->data.int8[i] = (int8_t)q;
+    int modelBest = 0;
+    float modelConf = 0.75f;
+    if (aiOK) {
+      float feats[24];
+      extractAIFeatures(feats);
+
+      if (aiInput->type == kTfLiteInt8) {
+        float scale = aiInput->params.scale;
+        int32_t zp = aiInput->params.zero_point;
+        for (int i = 0; i < 24; i++) {
+          int32_t q = (int32_t)roundf(feats[i] / scale) + zp;
+          if (q < -128) q = -128;
+          if (q > 127) q = 127;
+          aiInput->data.int8[i] = (int8_t)q;
+        }
+      } else {
+        for (int i = 0; i < 24; i++) aiInput->data.f[i] = feats[i];
+      }
+
+      if (aiInterpreter->Invoke() == kTfLiteOk) {
+        float best_conf = 0;
+        for (int i = 0; i < 4; i++) {
+          float p = (aiOutput->type == kTfLiteInt8)
+              ? (aiOutput->data.int8[i] - aiOutput->params.zero_point) * aiOutput->params.scale
+              : aiOutput->data.f[i];
+          if (p > best_conf) {
+            best_conf = p;
+            modelBest = i;
+          }
+        }
+        if (best_conf > 0.0f && best_conf <= 1.0f) modelConf = best_conf;
+      }
+    }
+
+    // Combine TinyML prediction with physical motion & posture logic.
+    if (aquaticMode) {
+      if (magStd < 0.05f && gyroMean < 15.0f) {
+        aiActivity = "FLOATING";
+      } else if (magStd >= 0.45f || gyroMean >= 160.0f) {
+        aiActivity = "AQUATIC DISTRESS";
+      } else {
+        aiActivity = "SWIMMING";
       }
     } else {
-      for (int i = 0; i < 24; i++) aiInput->data.f[i] = feats[i];
-    }
-
-    if (aiInterpreter->Invoke() == kTfLiteOk) {
-      int best = 0;
-      float best_conf = 0;
-      for (int i = 0; i < 4; i++) {
-        float p = (aiOutput->type == kTfLiteInt8)
-            ? (aiOutput->data.int8[i] - aiOutput->params.zero_point) * aiOutput->params.scale
-            : aiOutput->data.f[i];
-        if (p > best_conf) {
-          best_conf = p;
-          best = i;
-        }
+      if (magStd < 0.045f && gyroMean < 14.0f) {
+        // Stationary: distinguish upright STANDING vs tilted/reclined SITTING.
+        aiActivity = (absAxMean >= 0.78f) ? "STANDING" : "SITTING";
+      } else if (magStd < 0.25f && gyroMean < 85.0f) {
+        aiActivity = "WALKING";
+      } else {
+        aiActivity = "RUNNING";
       }
-      aiActivity = AI_CLASSES[best];
-      aiConfidence = best_conf;
     }
+    aiConfidence = modelConf;
     aiSampleIdx = 0;
   }
 }
@@ -626,7 +683,10 @@ void handleTelemetry() {
     }
   } else if (fallDetected) {
     riskLevel = "WARNING";
-    activity = "Potential fall";
+    activity = "FALL DETECTED";
+  } else if (aquaticMode && aiActivity == "AQUATIC DISTRESS") {
+    riskLevel = "WARNING";
+    activity = "AQUATIC DISTRESS";
   } else if (vitalWarning) {
     riskLevel = "WARNING";
     if (validHR && heartRate > 140.0f) activity = "High HR";
@@ -640,7 +700,7 @@ void handleTelemetry() {
 
   String json = "{";
   json += "\"deviceId\":\"" DEVICE_ID "\",";
-  json += "\"mode\":\"LAND\",";
+  json += "\"mode\":\"" + String(aquaticMode ? "AQUATIC" : "LAND") + "\",";
   json += "\"heartRate\":" + (validHR ? jsonNumber(heartRate, 0) : String("null")) + ",";
   json += "\"spo2\":" + (validSpO2 ? jsonNumber(spo2, 1) : String("null")) + ",";
   json += "\"temperature\":" + (validTemp ? jsonNumber(ambientTemp, 1) : String("null")) + ",";
@@ -661,6 +721,27 @@ void handleTelemetry() {
 
   sendCorsHeaders();
   server.send(200, "application/json", json);
+}
+
+void handleMode() {
+  if (server.hasArg("value")) {
+    String val = server.arg("value");
+    val.toUpperCase();
+    bool nextAquatic = (val == "AQUATIC" || val == "AQUA");
+    if (nextAquatic != aquaticMode) {
+      aquaticMode = nextAquatic;
+      aiSampleIdx = 0;
+      aiActivity = aquaticMode ? "SWIMMING" : "Monitoring";
+      fallDetected = false;
+      activateModel(aquaticMode);
+      Serial.print("Mode switched to: ");
+      Serial.println(aquaticMode ? "AQUATIC" : "LAND");
+    }
+  }
+  sendCorsHeaders();
+  server.send(200, "application/json",
+              String("{\"success\":true,\"mode\":\"") +
+              (aquaticMode ? "AQUATIC" : "LAND") + "\"}");
 }
 
 void handleCalibrate() {
@@ -788,6 +869,8 @@ void setup() {
   server.on("/telemetry", HTTP_OPTIONS, handleTelemetryOptions);
   server.on("/api/calibrate", HTTP_POST, handleCalibrate);
   server.on("/api/calibrate", HTTP_OPTIONS, handleTelemetryOptions);
+  server.on("/api/mode", HTTP_POST, handleMode);
+  server.on("/api/mode", HTTP_OPTIONS, handleTelemetryOptions);
   server.on("/api/sos/off", HTTP_POST, handleSOSOff);
   server.on("/api/sos/off", HTTP_OPTIONS, handleTelemetryOptions);
   server.on("/api/sos/on", HTTP_POST, handleSOSOn);

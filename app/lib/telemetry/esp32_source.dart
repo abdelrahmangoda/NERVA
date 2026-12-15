@@ -142,6 +142,10 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
       ? rawDevice
       : null;
 
+  final rawMode = payload['mode'];
+  final aquatic = rawMode is String &&
+      ['AQUATIC', 'AQUA'].contains(rawMode.toUpperCase());
+
   return Telemetry(
     timestamp: receivedAt ?? DateTime.now(),
     heartRate: heartRate?.round(),
@@ -150,6 +154,7 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
     humidity: humidity,
     battery: battery?.round(),
     fallDetected: fallDetected,
+    aquatic: aquatic,
     motion: MotionSample(
       gyro: gx != null && gy != null && gz != null ? Axes(gx, gy, gz) : null,
       accel: ax != null && ay != null && az != null ? Axes(ax, ay, az) : null,
