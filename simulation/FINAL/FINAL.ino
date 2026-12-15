@@ -477,14 +477,13 @@ void runTwoStagePattern(unsigned long now, unsigned long startMs) {
     return;
   }
 
-  // First 10s: 500ms ON / 1000ms OFF. Last 5s: 500ms ON / 500ms OFF.
-  unsigned long onDuration  = 500;
-  unsigned long offDuration = (elapsed < 10000) ? 1000 : 500;
-  unsigned long waitMs = blinkState ? onDuration : offDuration;
+  // First 10s: 500ms ON / 1000ms OFF (1500ms cycle). Last 5s: 500ms ON / 500ms OFF (1000ms cycle).
+  bool shouldBeOn = (elapsed < 10000)
+      ? ((elapsed % 1500UL) < 500UL)
+      : (((elapsed - 10000UL) % 1000UL) < 500UL);
 
-  if (now - lastBlinkMs >= waitMs) {
-    lastBlinkMs = now;
-    blinkState = !blinkState;
+  if (shouldBeOn != blinkState) {
+    blinkState = shouldBeOn;
     digitalWrite(LED_PIN, blinkState ? HIGH : LOW);
     digitalWrite(BUZZER_PIN, blinkState ? HIGH : LOW);
   }
