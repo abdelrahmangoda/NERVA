@@ -230,7 +230,7 @@ class _Gyro3DViewState extends State<Gyro3DView> {
                         }
                       }
                       final monitor = AppScope.of(context).monitor;
-                      if (monitor.connected) {
+                      if (monitor.deviceSelected) {
                         final uri = Uri.parse(
                           monitor.endpoint,
                         ).resolve('/api/calibrate');
