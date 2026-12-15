@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../health/status.dart';
 import '../models/ai_prediction.dart';
 import '../models/safety_event.dart';
 import '../models/telemetry.dart';
@@ -71,32 +72,63 @@ class EmergencyController extends ChangeNotifier {
   void observe(Telemetry sample, AiPrediction? prediction) {
     final reported = prediction?.risk ?? RiskLevel.unknown;
     final fell = sample.fallDetected == true;
-    // A fall flag is at least a warning, whatever the risk level says.
-    final risk = fell && !reported.isAbnormal ? RiskLevel.warning : reported;
+    final (vRisk, vReason) = vitalRisk(sample);
+
+    var risk = reported;
+    if (fell && !risk.isAbnormal) risk = RiskLevel.warning;
+    if (vRisk == RiskLevel.emergency) {
+      risk = RiskLevel.emergency;
+    } else if (vRisk == RiskLevel.warning && !risk.isAbnormal) {
+      risk = RiskLevel.warning;
+    }
+
     final previousAt = _lastRiskAt;
     final expired =
         previousAt == null ||
         sample.timestamp.difference(previousAt) > _episodeMemory;
     final isNew = risk.isAbnormal && (expired || risk != _lastRisk);
+    final recovered = !risk.isAbnormal && _lastRisk.isAbnormal;
+    final downgraded =
+        risk == RiskLevel.warning && _lastRisk == RiskLevel.emergency;
     _lastRisk = risk;
     _lastRiskAt = sample.timestamp;
+
+    if (recovered || downgraded) {
+      var changed = false;
+      for (final event in _events) {
+        if (!event.manual &&
+            !event.reviewed &&
+            event.simulated == sample.simulated) {
+          event.reviewed = true;
+          if (recovered) event.response = EventResponse.resolved;
+          changed = true;
+        }
+      }
+      if (changed) {
+        if (!sample.simulated) _save();
+        notifyListeners();
+      }
+    }
     if (!isNew) return;
 
     String value(Object? reading, String unit) =>
         reading == null ? 'unavailable' : '$reading $unit';
+    final title = vReason != null && reported != RiskLevel.emergency
+        ? vReason
+        : fell && !reported.isAbnormal
+            ? 'Fall detected'
+            : prediction?.activity ?? '${risk.wire} reported';
     _record(
       SafetyEvent(
         id: _nextId(),
-        title: fell && !reported.isAbnormal
-            ? 'Fall detected'
-            : prediction?.activity ?? '${risk.wire} reported',
+        title: title,
         risk: risk,
         time: sample.timestamp,
         simulated: sample.simulated,
         heartRate: sample.heartRate,
         spo2: sample.spo2,
         details:
-            '${fell && !reported.isAbnormal ? 'Fall flag' : 'Risk level'} '
+            '${vReason ?? (fell && !reported.isAbnormal ? 'Fall flag' : 'Risk level')} '
             'reported by ${sample.simulated ? 'the simulation' : 'the device'}. '
             'Not a medical diagnosis.\n'
             'Heart rate: ${value(sample.heartRate, 'BPM')}\n'

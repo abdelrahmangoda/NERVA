@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/telemetry.dart';
 import '../../theme/app_theme.dart';
 import '../icons/app_icon.dart';
+import '../widgets/gyro_3d_model.dart';
 import 'dash_card.dart';
 
 /// X, Y and Z angular velocity with a small chart of the last minute. The axes
@@ -13,12 +14,14 @@ class GyroCard extends StatelessWidget {
   const GyroCard({
     super.key,
     required this.current,
+    this.motion,
     required this.samples,
     required this.onTap,
   });
 
   /// Live reading, or null when the gyroscope is not reporting.
   final Axes? current;
+  final MotionSample? motion;
 
   /// Readings of the last minute, oldest first.
   final List<Telemetry> samples;
@@ -107,28 +110,36 @@ class GyroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          SizedBox(
-            height: 40,
-            child: Semantics(
-              label: 'Angular velocity chart for the X, Y and Z axes',
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _GyroPainter(
-                    values: [
-                      for (final axis in axes)
-                        [
-                          for (final sample in samples)
-                            sample.motion.gyro == null
-                                ? null
-                                : axis.$4(sample.motion.gyro!),
-                        ],
-                    ],
-                    colors: [for (final axis in axes) axis.$2],
-                    baseline: palette.border,
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: Semantics(
+                    label: 'Angular velocity chart for the X, Y and Z axes',
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _GyroPainter(
+                          values: [
+                            for (final axis in axes)
+                              [
+                                for (final sample in samples)
+                                  sample.motion.gyro == null
+                                      ? null
+                                      : axis.$4(sample.motion.gyro!),
+                              ],
+                          ],
+                          colors: [for (final axis in axes) axis.$2],
+                          baseline: palette.border,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: 6),
+              Gyro3DView(motion: motion ?? MotionSample(gyro: current), compact: true),
+            ],
           ),
         ],
       ),

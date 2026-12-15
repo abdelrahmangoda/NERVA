@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../format.dart';
 import '../widgets/analytics.dart';
 import '../widgets/cards.dart';
+import '../widgets/gyro_3d_model.dart';
 import '../widgets/gyro_panel.dart';
 import '../widgets/trend_chart.dart';
 
@@ -47,6 +48,10 @@ class _GyroscopeDetailScreenState extends State<GyroscopeDetailScreen> {
     header: (context, app) {
       final measured = app.monitor.history.latest(Metric.gyroX)?.time;
       return [
+        AppCard(
+          child: Gyro3DView(motion: app.monitor.current?.motion),
+        ),
+        const SizedBox(height: 10),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

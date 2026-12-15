@@ -43,11 +43,24 @@ HealthStatus healthStatus({
   if (risk == RiskLevel.emergency) {
     return HealthStatus(HealthLevel.critical, '$source reports an emergency.');
   }
+  final (vRisk, vReason) = vitalRisk(sample);
+  if (vRisk == RiskLevel.emergency) {
+    return HealthStatus(
+      HealthLevel.critical,
+      '${vReason ?? 'Critical vital reading'} • Auto-emergency active.',
+    );
+  }
   if (sample.fallDetected == true) {
     return HealthStatus(HealthLevel.warning, '$source reports a fall.');
   }
   if (risk == RiskLevel.warning) {
     return HealthStatus(HealthLevel.warning, '$source reports a warning.');
+  }
+  if (vRisk == RiskLevel.warning) {
+    return HealthStatus(
+      HealthLevel.warning,
+      vReason ?? 'Vital reading outside normal range.',
+    );
   }
 
   final heart = limitState(sample.heartRate, heartRateLow, heartRateHigh);
@@ -82,12 +95,123 @@ LimitState limitState(int? value, int? low, int? high) {
   return LimitState.within;
 }
 
+enum VitalSeverity { none, normal, warning, critical }
+
+/// Evaluates heart rate and SpO2 against safety ranges.
+(RiskLevel, String?) vitalRisk(Telemetry sample) {
+  final hr = sample.heartRate;
+  final spo2 = sample.spo2;
+  if (hr != null && (hr < 40 || hr > 170)) {
+    return (RiskLevel.emergency, 'Critical heart rate ($hr BPM)');
+  }
+  if (spo2 != null && spo2 < 90) {
+    return (RiskLevel.emergency, 'Critical SpO₂ ($spo2%)');
+  }
+  if (hr != null && (hr < 50 || hr > 140)) {
+    return (
+      RiskLevel.warning,
+      hr > 140 ? 'High heart rate ($hr BPM)' : 'Low heart rate ($hr BPM)',
+    );
+  }
+  if (spo2 != null && spo2 < 95) {
+    return (RiskLevel.warning, 'Low SpO₂ ($spo2%)');
+  }
+  final temp = sample.temperature;
+  if (temp != null && (temp < 5 || temp > 40)) {
+    return (
+      RiskLevel.emergency,
+      'Extreme temperature (${temp.toStringAsFixed(1)} °C)',
+    );
+  }
+  if (temp != null && (temp < 15 || temp > 32)) {
+    return (
+      RiskLevel.warning,
+      temp > 32
+          ? 'High temperature (${temp.toStringAsFixed(1)} °C)'
+          : 'Low temperature (${temp.toStringAsFixed(1)} °C)',
+    );
+  }
+  final hum = sample.humidity;
+  if (hum != null && (hum < 20 || hum > 85)) {
+    return (
+      RiskLevel.emergency,
+      'Extreme humidity (${hum.toStringAsFixed(1)}%)',
+    );
+  }
+  if (hum != null && (hum < 30 || hum > 70)) {
+    return (
+      RiskLevel.warning,
+      hum > 70
+          ? 'High humidity (${hum.toStringAsFixed(1)}%)'
+          : 'Low humidity (${hum.toStringAsFixed(1)}%)',
+    );
+  }
+  return (RiskLevel.low, null);
+}
+
+VitalLabel temperatureLabel(double? value) {
+  if (value == null) return const VitalLabel('No data');
+  if (value < 5 || value > 40) {
+    return const VitalLabel(
+      'Critical',
+      alert: true,
+      severity: VitalSeverity.critical,
+    );
+  }
+  if (value < 15) {
+    return const VitalLabel(
+      'Cold',
+      alert: true,
+      severity: VitalSeverity.warning,
+    );
+  }
+  if (value > 32) {
+    return const VitalLabel(
+      'Warm',
+      alert: true,
+      severity: VitalSeverity.warning,
+    );
+  }
+  return const VitalLabel('Normal', severity: VitalSeverity.normal);
+}
+
+VitalLabel humidityLabel(double? value) {
+  if (value == null) return const VitalLabel('No data');
+  if (value < 20 || value > 85) {
+    return const VitalLabel(
+      'Critical',
+      alert: true,
+      severity: VitalSeverity.critical,
+    );
+  }
+  if (value < 30) {
+    return const VitalLabel(
+      'Dry',
+      alert: true,
+      severity: VitalSeverity.warning,
+    );
+  }
+  if (value > 70) {
+    return const VitalLabel(
+      'Humid',
+      alert: true,
+      severity: VitalSeverity.warning,
+    );
+  }
+  return const VitalLabel('Normal', severity: VitalSeverity.normal);
+}
+
 /// The short label under a heart-rate or SpO₂ value.
 class VitalLabel {
-  const VitalLabel(this.text, {this.alert = false});
+  const VitalLabel(
+    this.text, {
+    this.alert = false,
+    this.severity = VitalSeverity.none,
+  });
 
   final String text;
   final bool alert;
+  final VitalSeverity severity;
 }
 
 /// [recent] holds the readings of the last minute. "Stable" only says that they
@@ -98,24 +222,83 @@ VitalLabel vitalLabel({
   required int spread,
   int? low,
   int? high,
+  bool isSpo2 = false,
 }) {
   if (value == null) return const VitalLabel('No data');
+
+  final VitalSeverity rangeSeverity;
+  final String? rangeText;
+  if (isSpo2) {
+    if (value < 90) {
+      rangeSeverity = VitalSeverity.critical;
+      rangeText = 'Critical';
+    } else if (value < 95) {
+      rangeSeverity = VitalSeverity.warning;
+      rangeText = 'Low';
+    } else {
+      rangeSeverity = VitalSeverity.normal;
+      rangeText = null;
+    }
+  } else {
+    if (value < 40 || value > 170) {
+      rangeSeverity = VitalSeverity.critical;
+      rangeText = 'Critical';
+    } else if (value < 50) {
+      rangeSeverity = VitalSeverity.warning;
+      rangeText = 'Low';
+    } else if (value > 140) {
+      rangeSeverity = VitalSeverity.warning;
+      rangeText = 'High';
+    } else {
+      rangeSeverity = VitalSeverity.normal;
+      rangeText = null;
+    }
+  }
+
   switch (limitState(value, low, high)) {
     case LimitState.above:
-      return const VitalLabel('Above limit', alert: true);
+      return VitalLabel(
+        rangeSeverity == VitalSeverity.critical ? 'Critical' : 'Above limit',
+        alert: true,
+        severity: rangeSeverity == VitalSeverity.critical
+            ? VitalSeverity.critical
+            : VitalSeverity.warning,
+      );
     case LimitState.below:
-      return const VitalLabel('Below limit', alert: true);
+      return VitalLabel(
+        rangeSeverity == VitalSeverity.critical ? 'Critical' : 'Below limit',
+        alert: true,
+        severity: rangeSeverity == VitalSeverity.critical
+            ? VitalSeverity.critical
+            : VitalSeverity.warning,
+      );
     case LimitState.within:
-      return const VitalLabel('Within limit');
+      return VitalLabel(
+        rangeText ?? 'Within limit',
+        alert: rangeSeverity != VitalSeverity.normal,
+        severity: rangeSeverity,
+      );
     case LimitState.notSet:
-      if (recent.length < 5) return const VitalLabel('Live');
+      if (rangeText != null) {
+        return VitalLabel(
+          rangeText,
+          alert: true,
+          severity: rangeSeverity,
+        );
+      }
+      if (recent.length < 5) {
+        return const VitalLabel('Live', severity: VitalSeverity.normal);
+      }
       var lowest = recent.first;
       var highest = recent.first;
       for (final reading in recent) {
         if (reading < lowest) lowest = reading;
         if (reading > highest) highest = reading;
       }
-      return VitalLabel(highest - lowest <= spread ? 'Stable' : 'Changing');
+      return VitalLabel(
+        highest - lowest <= spread ? 'Stable' : 'Changing',
+        severity: VitalSeverity.normal,
+      );
   }
 }
 

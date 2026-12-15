@@ -67,6 +67,8 @@ class Telemetry {
     this.origin = TelemetryOrigin.device,
     this.heartRate,
     this.spo2,
+    this.temperature,
+    this.humidity,
     this.battery,
     this.fallDetected,
     this.motion = const MotionSample(),
@@ -81,6 +83,8 @@ class Telemetry {
   final TelemetryOrigin origin;
   final int? heartRate;
   final int? spo2;
+  final double? temperature;
+  final double? humidity;
   final int? battery;
 
   /// The wearable's own fall flag. Null when it does not report one, which is
@@ -100,6 +104,8 @@ class Telemetry {
     't': timestamp.millisecondsSinceEpoch,
     'hr': ?heartRate,
     'spo2': ?spo2,
+    'temp': ?temperature,
+    'hum': ?humidity,
     'bat': ?battery,
     'fall': ?fallDetected,
     'gyro': ?motion.gyro?.toJson(),
@@ -125,6 +131,8 @@ class Telemetry {
       timestamp: DateTime.fromMillisecondsSinceEpoch(time),
       heartRate: read<num>('hr')?.round(),
       spo2: read<num>('spo2')?.round(),
+      temperature: read<num>('temp')?.toDouble(),
+      humidity: read<num>('hum')?.toDouble(),
       battery: read<num>('bat')?.round(),
       fallDetected: read<bool>('fall'),
       motion: MotionSample(

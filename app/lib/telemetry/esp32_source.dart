@@ -109,6 +109,8 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
 
   final heartRate = reading('heartRate', 0, 300, allowPlaceholder: true);
   final spo2 = reading('spo2', 0, 100, allowPlaceholder: true);
+  final temperature = reading('temperature', -40, 85, allowPlaceholder: true);
+  final humidity = reading('humidity', 0, 100, allowPlaceholder: true);
   final battery = reading('battery', 0, 100, allowPlaceholder: true);
   final gx = reading('gyroX', -4000, 4000);
   final gy = reading('gyroY', -4000, 4000);
@@ -144,6 +146,8 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
     timestamp: receivedAt ?? DateTime.now(),
     heartRate: heartRate?.round(),
     spo2: spo2?.round(),
+    temperature: temperature,
+    humidity: humidity,
     battery: battery?.round(),
     fallDetected: fallDetected,
     motion: MotionSample(

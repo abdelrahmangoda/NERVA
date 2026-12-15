@@ -254,12 +254,14 @@ class MonitorController extends ChangeNotifier {
     _busy = false;
 
     if (failure != null || sample == null) {
-      // Never keep showing old values, and never substitute simulated ones.
-      _current = null;
-      _prediction = null;
       _failures++;
-      _error = describeError(failure);
-      if (deviceSelected) _phase = ConnectionPhase.reconnecting;
+      // Tolerate brief 1-2 poll Wi-Fi hiccups before dropping live UI state.
+      if (_failures >= 3 || _current == null) {
+        _current = null;
+        _prediction = null;
+        _error = describeError(failure);
+        if (deviceSelected) _phase = ConnectionPhase.reconnecting;
+      }
     } else {
       _current = sample;
       _prediction = result;

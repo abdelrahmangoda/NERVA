@@ -114,9 +114,31 @@ class DashboardPage extends StatelessWidget {
                     recent: [for (final s in lastMinute) ?s.spo2],
                     spread: 3,
                     low: settings.spo2Low,
+                    isSpo2: true,
                   ),
                   onTap: () =>
                       openScreen(context, const VitalDetailScreen.spo2()),
+                ),
+              ),
+              const SizedBox(height: kDashGap),
+              _Pair(
+                VitalCard(
+                  key: const Key('card-temperature'),
+                  iconData: Icons.thermostat,
+                  title: 'Temperature',
+                  value: sample?.temperature,
+                  unit: '°C',
+                  label: temperatureLabel(sample?.temperature),
+                  onTap: () {},
+                ),
+                VitalCard(
+                  key: const Key('card-humidity'),
+                  iconData: Icons.water_drop,
+                  title: 'Humidity',
+                  value: sample?.humidity,
+                  unit: '%',
+                  label: humidityLabel(sample?.humidity),
+                  onTap: () {},
                 ),
               ),
               const SizedBox(height: kDashGap),
@@ -159,6 +181,7 @@ class DashboardPage extends StatelessWidget {
                 GyroCard(
                   key: const Key('card-gyroscope'),
                   current: sample?.motion.gyro,
+                  motion: sample?.motion,
                   samples: lastMinute,
                   onTap: () =>
                       openScreen(context, const GyroscopeDetailScreen()),
