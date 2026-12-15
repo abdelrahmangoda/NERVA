@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 
 import 'connection/monitor_controller.dart';
 import 'emergency/emergency_controller.dart';
@@ -53,6 +56,13 @@ class AppServices {
       onSourceChanged: emergency.onSourceReset,
     );
     await monitor.load();
+    emergency.onSosChanged = (active) {
+      if (!monitor.deviceSelected) return;
+      final uri = Uri.parse(
+        monitor.endpoint,
+      ).resolve(active ? '/api/sos/on' : '/api/sos/off');
+      unawaited(http.post(uri).catchError((_) => http.Response('', 500)));
+    };
     return AppServices._(settings, profile, monitor, emergency);
   }
 

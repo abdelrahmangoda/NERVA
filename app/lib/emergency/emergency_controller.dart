@@ -23,6 +23,7 @@ class EmergencyController extends ChangeNotifier {
   final AppStorage _storage;
   final EmergencyNotifier notifier;
   final Duration sendTimeout;
+  void Function(bool active)? onSosChanged;
 
   final List<SafetyEvent> _events = [];
   RiskLevel _lastRisk = RiskLevel.unknown;
@@ -160,6 +161,7 @@ class EmergencyController extends ChangeNotifier {
       details: 'SOS triggered by the user on this phone.',
     );
     _sosActive = true;
+    onSosChanged?.call(true);
     await _record(event);
     return event;
   }
@@ -167,6 +169,7 @@ class EmergencyController extends ChangeNotifier {
   void resetSos() {
     if (!_sosActive) return;
     _sosActive = false;
+    onSosChanged?.call(false);
     notifyListeners();
   }
 

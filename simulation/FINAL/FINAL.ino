@@ -111,11 +111,17 @@ int aiSampleIdx = 0;
 String aiActivity = "";
 float aiConfidence = -1.0f;
 
-// ===================== SOS STATE =====================
-bool alarmActive = false;
-bool autoVitalAlarm = false;
+// ===================== SOS & ERROR COUNTDOWN STATE =====================
+bool alarmActive = false;       // Manual SOS (button / API)
 bool fallDetected = false;
 unsigned long fallDetectedAt = 0;
+
+bool errorCountdownActive = false;
+bool errorTimedOut = false;
+unsigned long errorStartMs = 0;
+unsigned long lastBlinkMs = 0;
+bool blinkState = false;
+const unsigned long ERROR_COUNTDOWN_MS = 15000;
 bool lastButtonReading = HIGH;
 bool stableButtonState = HIGH;
 unsigned long lastDebounceTime = 0;
@@ -389,7 +395,10 @@ void processMAXSamples() {
         spo2 = NAN;
       }
 
-      sampleIndex = 0;
+      // Sliding window: shift last 75 samples so HR/SpO2 updates every ~1s
+      memmove(irBuffer, irBuffer + 25, (MAX_BUFFER_SIZE - 25) * sizeof(uint32_t));
+      memmove(redBuffer, redBuffer + 25, (MAX_BUFFER_SIZE - 25) * sizeof(uint32_t));
+      sampleIndex = MAX_BUFFER_SIZE - 25;
     }
   }
 }
@@ -419,15 +428,104 @@ void startupAlert() {
   }
 }
 
-// ===================== SOS =====================
+// ===================== SOS & 15s ERROR COUNTDOWN =====================
 void setAlarm(bool active) {
   alarmActive = active;
-  if (!active) {
-    autoVitalAlarm = false;
+  if (active) {
+    errorStartMs = millis();
+    lastBlinkMs = errorStartMs;
+    blinkState = true;
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+  } else {
     fallDetected = false;
+    errorCountdownActive = false;
+    blinkState = false;
+    digitalWrite(LED_PIN, LOW);
+    digitalWrite(BUZZER_PIN, LOW);
   }
-  digitalWrite(LED_PIN, active ? HIGH : LOW);
-  digitalWrite(BUZZER_PIN, active ? HIGH : LOW);
+}
+
+bool checkVitalsStatus(bool& vitalEmergency, bool& vitalWarning) {
+  bool validHR = maxOK && fingerDetected && !isnan(heartRate);
+  bool validSpO2 = maxOK && fingerDetected && !isnan(spo2);
+  bool validTemp = dhtOK && !isnan(ambientTemp);
+  bool validHum = dhtOK && !isnan(humidity);
+
+  vitalEmergency = (validHR && (heartRate < 40.0f || heartRate > 170.0f)) ||
+                   (validSpO2 && spo2 < 90.0f) ||
+                   (validTemp && (ambientTemp < 5.0f || ambientTemp > 40.0f)) ||
+                   (validHum && (humidity < 20.0f || humidity > 85.0f));
+  vitalWarning = (validHR && ((heartRate >= 40.0f && heartRate < 50.0f) || (heartRate > 140.0f && heartRate <= 170.0f))) ||
+                 (validSpO2 && spo2 >= 90.0f && spo2 < 95.0f) ||
+                 (validTemp && ((ambientTemp >= 5.0f && ambientTemp < 15.0f) || (ambientTemp > 32.0f && ambientTemp <= 40.0f))) ||
+                 (validHum && ((humidity >= 20.0f && humidity < 30.0f) || (humidity > 70.0f && humidity <= 85.0f)));
+
+  return vitalEmergency || vitalWarning || fallDetected;
+}
+
+void runTwoStagePattern(unsigned long now, unsigned long startMs) {
+  unsigned long elapsed = now - startMs;
+  if (elapsed >= ERROR_COUNTDOWN_MS) {
+    alarmActive = false;
+    errorCountdownActive = false;
+    errorTimedOut = true;
+    blinkState = false;
+    digitalWrite(LED_PIN, LOW);
+    digitalWrite(BUZZER_PIN, LOW);
+    Serial.println("15s alarm finished — LED & Buzzer stopped.");
+    return;
+  }
+
+  // First 10s: slow (1000ms ON / 500ms OFF). Last 5s: fast (250ms ON / 250ms OFF).
+  unsigned long onDuration  = (elapsed < 10000) ? 1000 : 250;
+  unsigned long offDuration = (elapsed < 10000) ? 500  : 250;
+  unsigned long waitMs = blinkState ? onDuration : offDuration;
+
+  if (now - lastBlinkMs >= waitMs) {
+    lastBlinkMs = now;
+    blinkState = !blinkState;
+    digitalWrite(LED_PIN, blinkState ? HIGH : LOW);
+    digitalWrite(BUZZER_PIN, blinkState ? HIGH : LOW);
+  }
+}
+
+void updateErrorAlert() {
+  unsigned long now = millis();
+
+  if (alarmActive) {
+    runTwoStagePattern(now, errorStartMs);
+    return;
+  }
+
+  bool vitalEmergency = false;
+  bool vitalWarning = false;
+  bool hasError = checkVitalsStatus(vitalEmergency, vitalWarning);
+
+  if (!hasError) {
+    if (errorCountdownActive || errorTimedOut) {
+      errorCountdownActive = false;
+      errorTimedOut = false;
+      blinkState = false;
+      digitalWrite(LED_PIN, LOW);
+      digitalWrite(BUZZER_PIN, LOW);
+    }
+    return;
+  }
+
+  if (errorTimedOut) return;
+
+  if (!errorCountdownActive) {
+    errorCountdownActive = true;
+    errorStartMs = now;
+    lastBlinkMs = now;
+    blinkState = true;
+    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(BUZZER_PIN, HIGH);
+    return;
+  }
+
+  runTwoStagePattern(now, errorStartMs);
 }
 
 void checkSOSButton() {
@@ -504,21 +602,9 @@ void handleTelemetry() {
   bool validTemp = dhtOK && !isnan(ambientTemp);
   bool validHum = dhtOK && !isnan(humidity);
 
-  bool vitalEmergency = (validHR && (heartRate < 40.0f || heartRate > 170.0f)) ||
-                        (validSpO2 && spo2 < 90.0f) ||
-                        (validTemp && (ambientTemp < 5.0f || ambientTemp > 40.0f)) ||
-                        (validHum && (humidity < 20.0f || humidity > 85.0f));
-  bool vitalWarning = (validHR && ((heartRate >= 40.0f && heartRate < 50.0f) || (heartRate > 140.0f && heartRate <= 170.0f))) ||
-                      (validSpO2 && spo2 >= 90.0f && spo2 < 95.0f) ||
-                      (validTemp && ((ambientTemp >= 5.0f && ambientTemp < 15.0f) || (ambientTemp > 32.0f && ambientTemp <= 40.0f))) ||
-                      (validHum && ((humidity >= 20.0f && humidity < 30.0f) || (humidity > 70.0f && humidity <= 85.0f)));
-
-  if (vitalEmergency && !alarmActive) {
-    autoVitalAlarm = true;
-    setAlarm(true);
-  } else if (!vitalEmergency && autoVitalAlarm) {
-    setAlarm(false);
-  }
+  bool vitalEmergency = false;
+  bool vitalWarning = false;
+  checkVitalsStatus(vitalEmergency, vitalWarning);
 
   const char* riskLevel = "LOW";
   String activity = aiActivity.length() > 0 ? aiActivity : String(mpuOK ? "Monitoring" : "Idle");
@@ -580,11 +666,13 @@ void handleCalibrate() {
 
 void handleSOSOff() {
   setAlarm(false);
+  sendCorsHeaders();
   server.send(200, "application/json", "{\"success\":true,\"alarm\":false}");
 }
 
 void handleSOSOn() {
   setAlarm(true);
+  sendCorsHeaders();
   server.send(200, "application/json", "{\"success\":true,\"alarm\":true}");
 }
 
@@ -696,7 +784,9 @@ void setup() {
   server.on("/api/calibrate", HTTP_POST, handleCalibrate);
   server.on("/api/calibrate", HTTP_OPTIONS, handleTelemetryOptions);
   server.on("/api/sos/off", HTTP_POST, handleSOSOff);
+  server.on("/api/sos/off", HTTP_OPTIONS, handleTelemetryOptions);
   server.on("/api/sos/on", HTTP_POST, handleSOSOn);
+  server.on("/api/sos/on", HTTP_OPTIONS, handleTelemetryOptions);
   server.onNotFound([]() {
     server.send(404, "text/plain", "Not found");
   });
@@ -710,6 +800,7 @@ void setup() {
 void loop() {
   server.handleClient();
   checkSOSButton();
+  updateErrorAlert();
 
   unsigned long now = millis();
 
@@ -753,6 +844,11 @@ void loop() {
     Serial.print("DHT22 Humidity: "); Serial.println(jsonNumber(humidity, 1));
 
     Serial.print("SOS: "); Serial.println(alarmActive ? "ACTIVE" : "NORMAL");
+    if (errorCountdownActive) {
+      unsigned long elapsed = millis() - errorStartMs;
+      long rem = (long)((ERROR_COUNTDOWN_MS - min(elapsed, ERROR_COUNTDOWN_MS)) / 1000UL);
+      Serial.print("Error Countdown: "); Serial.print(rem); Serial.println("s");
+    }
     Serial.println("===============================");
   }
 }
