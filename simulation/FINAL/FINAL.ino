@@ -477,9 +477,9 @@ void runTwoStagePattern(unsigned long now, unsigned long startMs) {
     return;
   }
 
-  // First 10s: slow (1000ms ON / 500ms OFF). Last 5s: fast (250ms ON / 250ms OFF).
-  unsigned long onDuration  = (elapsed < 10000) ? 1000 : 250;
-  unsigned long offDuration = (elapsed < 10000) ? 500  : 250;
+  // First 10s: 500ms ON / 1000ms OFF. Last 5s: 500ms ON / 500ms OFF.
+  unsigned long onDuration  = 500;
+  unsigned long offDuration = (elapsed < 10000) ? 1000 : 500;
   unsigned long waitMs = blinkState ? onDuration : offDuration;
 
   if (now - lastBlinkMs >= waitMs) {
