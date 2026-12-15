@@ -538,25 +538,16 @@ void updateErrorAlert() {
 void checkSOSButton() {
   bool reading = digitalRead(SOS_PIN);
 
-  if (reading != lastButtonReading) {
-    lastDebounceTime = millis();
-  }
-
-  if ((millis() - lastDebounceTime) > debounceDelay) {
-    if (reading != stableButtonState) {
-      stableButtonState = reading;
-
-      // INPUT_PULLUP: button pressed = LOW
-      if (stableButtonState == LOW && (millis() - lastButtonTriggerMs) >= buttonCooldownMs) {
-        lastButtonTriggerMs = millis();
-        Serial.println("SOS BUTTON PRESSED!");
-        if (alarmActive || errorCountdownActive || errorContinuous) {
-          setAlarm(false);
-          alarmSilenced = true;
-        } else {
-          setAlarm(true);
-        }
-      }
+  // Instant trigger on press (INPUT_PULLUP: pressed = LOW), with 500ms cooldown against bounce.
+  if (reading == LOW && lastButtonReading == HIGH &&
+      (millis() - lastButtonTriggerMs) >= buttonCooldownMs) {
+    lastButtonTriggerMs = millis();
+    Serial.println("SOS BUTTON PRESSED!");
+    if (alarmActive || errorCountdownActive || errorContinuous) {
+      setAlarm(false);
+      alarmSilenced = true;
+    } else {
+      setAlarm(true);
     }
   }
 
