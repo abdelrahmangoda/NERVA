@@ -112,8 +112,10 @@ float win_ay[AI_SAMPLES_PER_WINDOW];
 float win_az[AI_SAMPLES_PER_WINDOW];
 float win_gyro[AI_SAMPLES_PER_WINDOW];
 int aiSampleIdx = 0;
-String aiActivity = "";
+String aiActivity = "STANDING";
+String restingPosture = "STANDING";
 float aiConfidence = -1.0f;
+unsigned long lastPostureChangeMs = 0;
 
 // ===================== SOS & ERROR COUNTDOWN STATE =====================
 bool alarmActive = false;       // Manual SOS (button / API)
@@ -232,6 +234,23 @@ void readMPU() {
 
   float accelMag = sqrtf(ax * ax + ay * ay + az * az);
   float gyroSpeed = sqrtf(gx * gx + gy * gy + gz * gz);
+
+  // Vertical axis on this upright breadboard is X (ax ~ 1.0g at rest).
+  // First vertical impulse > +0.16g = rising (STANDING); < -0.16g = lowering (SITTING).
+  if (!aquaticMode && fabsf(ay) < 0.45f && fabsf(az) < 0.45f && gyroSpeed < 120.0f) {
+    unsigned long nowMs = millis();
+    if (nowMs - lastPostureChangeMs >= 1200) {
+      float vDelta = ax - 1.0f;
+      if (vDelta > 0.16f) {
+        restingPosture = "STANDING";
+        lastPostureChangeMs = nowMs;
+      } else if (vDelta < -0.16f) {
+        restingPosture = "SITTING";
+        lastPostureChangeMs = nowMs;
+      }
+    }
+  }
+
   if (!aquaticMode) {
     if (accelMag >= 2.2f || (gyroSpeed >= 180.0f && accelMag >= 1.5f)) {
       fallDetected = true;
@@ -373,7 +392,7 @@ void stepAI() {
       }
     }
 
-    // Combine TinyML prediction with physical motion & posture logic.
+    // Combine TinyML prediction with physical motion & vertical-impulse posture logic.
     if (aquaticMode) {
       if (magStd < 0.05f && gyroMean < 15.0f) {
         aiActivity = "FLOATING";
@@ -384,8 +403,7 @@ void stepAI() {
       }
     } else {
       if (magStd < 0.045f && gyroMean < 14.0f) {
-        // Stationary: distinguish upright STANDING vs tilted/reclined SITTING.
-        aiActivity = (absAxMean >= 0.78f) ? "STANDING" : "SITTING";
+        aiActivity = restingPosture;
       } else if (magStd < 0.25f && gyroMean < 85.0f) {
         aiActivity = "WALKING";
       } else {
