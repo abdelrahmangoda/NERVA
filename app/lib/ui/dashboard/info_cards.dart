@@ -19,6 +19,7 @@ class VitalCard extends StatefulWidget {
     required this.unit,
     required this.label,
     required this.onTap,
+    this.placeholderText,
   }) : assert(glyph != null || iconData != null);
 
   final AppGlyph? glyph;
@@ -28,6 +29,7 @@ class VitalCard extends StatefulWidget {
   final String unit;
   final VitalLabel label;
   final VoidCallback onTap;
+  final String? placeholderText;
 
   @override
   State<VitalCard> createState() => _VitalCardState();
@@ -143,23 +145,30 @@ class _VitalCardState extends State<VitalCard>
                       child: Text.rich(
                         TextSpan(
                           text: widget.value == null
-                              ? '—'
+                              ? (widget.placeholderText ?? '—')
                               : widget.value is double
                                   ? (widget.value as double).toStringAsFixed(1)
                                   : widget.value.toString(),
                           children: [
-                            TextSpan(
-                              text: ' ${widget.unit}',
-                              style: const TextStyle(fontSize: 14),
-                            ),
+                            if (widget.value != null ||
+                                widget.placeholderText == null)
+                              TextSpan(
+                                text: ' ${widget.unit}',
+                                style: const TextStyle(fontSize: 14),
+                              ),
                           ],
                         ),
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: widget.value == null &&
+                                  widget.placeholderText != null
+                              ? 16
+                              : 22,
                           height: 1.2,
                           fontWeight: FontWeight.w800,
                           color: widget.value == null
-                              ? palette.muted
+                              ? (widget.placeholderText != null
+                                    ? palette.accent
+                                    : palette.muted)
                               : severity == VitalSeverity.critical
                                   ? palette.emergencyFill
                                   : palette.text,

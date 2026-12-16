@@ -72,6 +72,7 @@ class Telemetry {
     this.battery,
     this.fallDetected,
     this.aquatic = false,
+    this.vitalsReading = false,
     this.motion = const MotionSample(),
     this.activity,
     this.risk = RiskLevel.unknown,
@@ -92,6 +93,7 @@ class Telemetry {
   /// not the same as "no fall".
   final bool? fallDetected;
   final bool aquatic;
+  final bool vitalsReading;
   final MotionSample motion;
 
   /// Prediction fields, exactly as reported by the source.

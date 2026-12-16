@@ -123,10 +123,13 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
   final activity = _activityLabel(payload['activity']);
   final rawFall = payload['fallDetected'];
   final fallDetected = rawFall is bool ? rawFall : null;
+  final rawReading = payload['vitalsReading'];
+  final vitalsReading = rawReading is bool ? rawReading : false;
   if (readings == 0 &&
       risk == RiskLevel.unknown &&
       activity == null &&
-      fallDetected == null) {
+      fallDetected == null &&
+      !vitalsReading) {
     throw const FormatException('No telemetry fields present');
   }
 
@@ -155,6 +158,7 @@ Telemetry parseTelemetry(Object? payload, {DateTime? receivedAt}) {
     battery: battery?.round(),
     fallDetected: fallDetected,
     aquatic: aquatic,
+    vitalsReading: vitalsReading,
     motion: MotionSample(
       gyro: gx != null && gy != null && gz != null ? Axes(gx, gy, gz) : null,
       accel: ax != null && ay != null && az != null ? Axes(ax, ay, az) : null,

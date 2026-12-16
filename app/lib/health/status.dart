@@ -223,8 +223,14 @@ VitalLabel vitalLabel({
   int? low,
   int? high,
   bool isSpo2 = false,
+  bool readingInProgress = false,
 }) {
-  if (value == null) return const VitalLabel('No data');
+  if (value == null) {
+    return VitalLabel(
+      readingInProgress ? 'Reading...' : 'No data',
+      severity: readingInProgress ? VitalSeverity.normal : VitalSeverity.none,
+    );
+  }
 
   final VitalSeverity rangeSeverity;
   final String? rangeText;

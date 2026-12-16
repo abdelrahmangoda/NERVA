@@ -63,6 +63,20 @@ float humidity = NAN;
 float heartRate = NAN;
 float spo2 = NAN;
 bool fingerDetected = false;
+bool wasFingerDetected = false;
+unsigned long fingerPlacedAtMs = 0;
+const unsigned long VITALS_WARMUP_MS = 8000;
+const unsigned long OUTLIER_PERSIST_MS = 5000;
+unsigned long hrOutlierStartMs = 0;
+unsigned long spo2OutlierStartMs = 0;
+
+bool vitalsWarmingUp() {
+  return fingerDetected && (millis() - fingerPlacedAtMs < VITALS_WARMUP_MS);
+}
+
+bool vitalsReady() {
+  return fingerDetected && (millis() - fingerPlacedAtMs >= VITALS_WARMUP_MS);
+}
 
 uint32_t latestIR = 0;
 uint32_t latestRed = 0;
@@ -475,13 +489,55 @@ void processMAXSamples() {
       );
 
       if (fingerDetected) {
-        if (validHR && calculatedHR >= 40 && calculatedHR <= 200) {
-          heartRate = (float)calculatedHR;
+        unsigned long nowMs = millis();
+        if (!wasFingerDetected) {
+          wasFingerDetected = true;
+          fingerPlacedAtMs = nowMs;
+          hrOutlierStartMs = 0;
+          spo2OutlierStartMs = 0;
         }
+
+        if (validHR && calculatedHR >= 40 && calculatedHR <= 200) {
+          float rawHR = (float)calculatedHR;
+          if (isnan(heartRate)) {
+            heartRate = rawHR;
+            hrOutlierStartMs = 0;
+          } else if (fabsf(rawHR - heartRate) > 20.0f) {
+            // Outlier jump: ignore unless it persists for 5 seconds.
+            if (hrOutlierStartMs == 0) {
+              hrOutlierStartMs = nowMs;
+            } else if (nowMs - hrOutlierStartMs >= OUTLIER_PERSIST_MS) {
+              heartRate = rawHR;
+              hrOutlierStartMs = 0;
+            }
+          } else {
+            hrOutlierStartMs = 0;
+            heartRate = 0.7f * heartRate + 0.3f * rawHR;
+          }
+        }
+
         if (validSpO2 && calculatedSpO2 >= 70 && calculatedSpO2 <= 100) {
-          spo2 = (float)calculatedSpO2;
+          float rawSpO2 = (float)calculatedSpO2;
+          if (isnan(spo2)) {
+            spo2 = rawSpO2;
+            spo2OutlierStartMs = 0;
+          } else if (fabsf(rawSpO2 - spo2) > 4.0f) {
+            // Outlier jump: ignore unless it persists for 5 seconds.
+            if (spo2OutlierStartMs == 0) {
+              spo2OutlierStartMs = nowMs;
+            } else if (nowMs - spo2OutlierStartMs >= OUTLIER_PERSIST_MS) {
+              spo2 = rawSpO2;
+              spo2OutlierStartMs = 0;
+            }
+          } else {
+            spo2OutlierStartMs = 0;
+            spo2 = 0.7f * spo2 + 0.3f * rawSpO2;
+          }
         }
       } else {
+        wasFingerDetected = false;
+        hrOutlierStartMs = 0;
+        spo2OutlierStartMs = 0;
         heartRate = NAN;
         spo2 = NAN;
       }
@@ -542,8 +598,9 @@ void setAlarm(bool active) {
 }
 
 bool checkVitalsStatus(bool& vitalEmergency, bool& vitalWarning) {
-  bool validHR = maxOK && fingerDetected && !isnan(heartRate);
-  bool validSpO2 = maxOK && fingerDetected && !isnan(spo2);
+  bool ready = vitalsReady();
+  bool validHR = maxOK && ready && !isnan(heartRate);
+  bool validSpO2 = maxOK && ready && !isnan(spo2);
   bool validTemp = dhtOK && !isnan(ambientTemp);
   bool validHum = dhtOK && !isnan(humidity);
 
@@ -691,8 +748,10 @@ void handleTelemetryOptions() {
 }
 
 void handleTelemetry() {
-  bool validHR = maxOK && fingerDetected && !isnan(heartRate);
-  bool validSpO2 = maxOK && fingerDetected && !isnan(spo2);
+  bool ready = vitalsReady();
+  bool readingNow = vitalsWarmingUp();
+  bool validHR = maxOK && ready && !isnan(heartRate);
+  bool validSpO2 = maxOK && ready && !isnan(spo2);
   bool validTemp = dhtOK && !isnan(ambientTemp);
   bool validHum = dhtOK && !isnan(humidity);
 
@@ -734,6 +793,7 @@ void handleTelemetry() {
   json += "\"mode\":\"" + String(aquaticMode ? "AQUATIC" : "LAND") + "\",";
   json += "\"heartRate\":" + (validHR ? jsonNumber(heartRate, 0) : String("null")) + ",";
   json += "\"spo2\":" + (validSpO2 ? jsonNumber(spo2, 1) : String("null")) + ",";
+  json += "\"vitalsReading\":" + String(readingNow ? "true" : "false") + ",";
   json += "\"temperature\":" + (validTemp ? jsonNumber(ambientTemp, 1) : String("null")) + ",";
   json += "\"humidity\":" + (validHum ? jsonNumber(humidity, 1) : String("null")) + ",";
   json += "\"gyroX\":" + (mpuOK ? jsonNumber(gx, 2) : String("null")) + ",";
@@ -957,8 +1017,14 @@ void loop() {
 
     Serial.print("MAX30102: "); Serial.println(maxOK ? "ONLINE" : "OFFLINE");
     Serial.print("Finger: "); Serial.println(fingerDetected ? "YES" : "NO");
-    Serial.print("Heart Rate: "); Serial.println(jsonNumber(heartRate, 0));
-    Serial.print("SpO2: "); Serial.println(jsonNumber(spo2, 1));
+    if (vitalsWarmingUp()) {
+      unsigned long remS = (VITALS_WARMUP_MS - min(millis() - fingerPlacedAtMs, VITALS_WARMUP_MS) + 999UL) / 1000UL;
+      Serial.print("Heart Rate: Reading... ("); Serial.print(remS); Serial.println("s)");
+      Serial.print("SpO2: Reading... ("); Serial.print(remS); Serial.println("s)");
+    } else {
+      Serial.print("Heart Rate: "); Serial.println(jsonNumber(heartRate, 0));
+      Serial.print("SpO2: "); Serial.println(jsonNumber(spo2, 1));
+    }
 
     Serial.print("DHT22 Temperature: "); Serial.println(jsonNumber(ambientTemp, 1));
     Serial.print("DHT22 Humidity: "); Serial.println(jsonNumber(humidity, 1));

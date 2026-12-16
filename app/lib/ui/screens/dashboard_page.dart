@@ -136,12 +136,15 @@ class DashboardPage extends StatelessWidget {
                   title: 'Heart Rate',
                   value: sample?.heartRate,
                   unit: 'bpm',
+                  placeholderText:
+                      sample?.vitalsReading == true ? 'Reading...' : null,
                   label: vitalLabel(
                     value: sample?.heartRate,
                     recent: [for (final s in lastMinute) ?s.heartRate],
                     spread: 10,
                     low: settings.heartRateLow,
                     high: settings.heartRateHigh,
+                    readingInProgress: sample?.vitalsReading == true,
                   ),
                   onTap: () => openScreen(
                     context,
@@ -154,12 +157,15 @@ class DashboardPage extends StatelessWidget {
                   title: 'SpO₂',
                   value: sample?.spo2,
                   unit: '%',
+                  placeholderText:
+                      sample?.vitalsReading == true ? 'Reading...' : null,
                   label: vitalLabel(
                     value: sample?.spo2,
                     recent: [for (final s in lastMinute) ?s.spo2],
                     spread: 3,
                     low: settings.spo2Low,
                     isSpo2: true,
+                    readingInProgress: sample?.vitalsReading == true,
                   ),
                   onTap: () =>
                       openScreen(context, const VitalDetailScreen.spo2()),
